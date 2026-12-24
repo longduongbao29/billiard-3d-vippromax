@@ -312,6 +312,17 @@
 #app.academy-stage .tt-btn.primary { color: #fff; background: linear-gradient(90deg, #7c2417, #5b1912); box-shadow: inset 3px 0 0 #f2c65a; }
 #app.academy-stage .tt-btn.good { box-shadow: inset 3px 0 0 var(--good); }
 
+/* the free table and the shot coach: a drawer, folded to its buttons so that the table is free to play on */
+.tt-drawer .tt-head .tt-min-btn, .tt-drawer .tt-head .tt-quick { width: auto; padding: 0 14px; color: #fff; white-space: nowrap; }
+#app.academy-stage .tt-drawer .tt-head .tt-min-btn { background: linear-gradient(90deg, #7c2417, #5b1912); box-shadow: inset 3px 0 0 #f2c65a; }
+#app.academy-stage .tt-drawer .tt-head .tt-quick { background: rgba(255, 255, 255, .12); }
+.tt-drawer:not(.tt-min) .tt-quick, .tt-drawer.tt-min .tt-titles, .tt-drawer .tt-dot { display: none !important; }
+.tt-drawer:not(.tt-min) .tt-head { position: sticky; top: 0; z-index: 4; background: #07080a; }
+#app.academy-stage.academy-min #side-panel:has(> .tt-drawer), .compact #app.academy-stage.academy-min #side-panel:has(> .tt-drawer) { top: calc(62px + var(--titlebar-h, 0px)); width: auto; padding: 0 6px 0 0; background: none; }
+/* a folded card is only as tall as its header: a see-through column down to the floor would swallow every tap on the shoot button */
+#app.academy-stage.academy-min:not(.academy-cine) #side-panel:has(> .tt-root.tt-min) { bottom: auto; }
+#app.academy-setup #shoot-cluster, #app.academy-setup #power-panel, #app.academy-setup #emote-btn { visibility: hidden; pointer-events: none; }
+
 /* ---------- lower third: captions between the power bar and the shoot button ---------- */
 #app.academy-cine #side-panel, .compact #app.academy-cine #side-panel { --bar: var(--cap-h, 150px); top: auto; bottom: env(safe-area-inset-bottom, 0px); left: var(--cap-l, 104px); right: var(--cap-r, 134px); width: auto; max-width: 1080px; margin: 0 auto; height: var(--bar); padding: 0; overflow: visible; background: none; animation: none; }
 .compact #app.academy-cine #stage::after { height: calc(var(--cap-h, 112px) + 53px); }

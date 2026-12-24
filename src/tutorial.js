@@ -2133,6 +2133,13 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
   const leave = () => { if (dispose) { try { dispose(); } catch (e) { /* ignore */ } dispose = null; } };
   // ---------------------------------------------------------- the card: header, collapse to a pill, what it covers
   let userMin = false; let autoMin = false;
+  // The side rooms (free table, shot coach) are a table first: their card is a drawer that folds to two buttons. Where it would
+  // push the shoot button and the spin ball into the middle of the table, those hide while the drawer is open.
+  let drawer = null;                    // { label, extra } while such a room is running
+  const tight = () => document.documentElement.classList.contains('compact') || innerWidth < 1150;
+  const tuck = () => { if (drawer && tight()) setMin(true); };
+  function setDrawer(d, folded) { drawer = d; root.classList.add('tt-drawer'); root.querySelector('.tt-min-btn').before(...(d.extra || [])); setMin(folded); }
+  window.addEventListener('resize', () => { if (drawer) paintMin(); });
   const panelShown = () => !panelEl.classList.contains('collapsed');
   function insets() {
     const stage = document.getElementById('stage');
@@ -2142,10 +2149,11 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
   function paintMin() {
     const min = userMin || autoMin;
     app.classList.toggle('academy-min', min);
+    app.classList.toggle('academy-setup', !!drawer && !min && tight());
     if (min) cat?.hide(); else speak?.();
     root.classList.toggle('tt-min', min);
     const b = root.querySelector('.tt-min-btn');
-    if (b) { b.replaceChildren(iconEl(min ? 'chevron-down' : 'chevron-up', 18)); b.setAttribute('aria-label', min ? 'Mở thẻ hướng dẫn' : 'Thu gọn thẻ để nhìn bàn'); b.setAttribute('aria-expanded', String(!min)); }
+    if (b) { b.replaceChildren(...(drawer ? [min ? drawer.label : 'Vào đánh'] : [iconEl(min ? 'chevron-down' : 'chevron-up', 18)])); b.setAttribute('aria-label', drawer ? (min ? drawer.label : 'Vào đánh') : min ? 'Mở thẻ hướng dẫn' : 'Thu gọn thẻ để nhìn bàn'); b.setAttribute('aria-expanded', String(!min)); }
     fire('layout', insets());
   }
   function setMin(on) { userMin = !!on; autoMin = false; paintMin(); }
@@ -2222,7 +2230,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     delete root.dataset.result;
     if (what !== undefined) cur = what;
     app.classList.toggle('academy-live', !!cur);
-    userMin = false; autoMin = false; paintMin();
+    userMin = false; autoMin = false; drawer = null; root.classList.remove('tt-drawer'); paintMin();
   }
   /** nothing running, nothing shown */
   function idle() { screen(false, null); }
@@ -2237,6 +2245,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
   let backTimer = 0;
   game.on('shoot', () => {
     clearTimeout(backTimer); cat?.rest();
+    if (drawer) { tuck(); return; }
     if (app.classList.contains('academy-cine') || !cur || userMin || !panelShown() || !document.documentElement.classList.contains('compact')) return;
     autoMin = true; paintMin();
   });
@@ -2294,8 +2303,10 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     dispose = () => { stopPick(); session.dispose(); };
 
     const msgEl = h('div', { class: 'tt-status tt-sticky', style: 'display:none' });
+    let ready = false;                  // the set-up below also reports what it does
     const say = (t, kind) => {
       if (!t || (Array.isArray(t) && !t.length)) { msgEl.style.display = 'none'; return; }
+      if (ready && userMin) game.toast([].concat(t).filter(Boolean).join(' '), 2600);   // the card is folded: say it over the table
       msgEl.style.display = ''; msgEl.className = `tt-status tt-sticky ${kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : ''}`; msgEl.textContent = '';
       if (Array.isArray(t)) msgEl.append(h('ul', null, ...t.filter(Boolean).map((x) => h('li', null, x)))); else msgEl.append(t);
     };
@@ -2310,12 +2321,12 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     nSel.value = String(clamp(fs.n || 5, FREE_MIN_BALLS, FREE_MAX_BALLS));
     nSel.addEventListener('change', () => { fs.n = Number(nSel.value); saveStore(); });
     const tableSec = section('Bàn',
-      row(btn('Xếp 9 bi', () => { clearHint(); game.setRack('9ball'); say('Đã xếp 9 bi.'); }, 'small'), btn('Xếp 8 bi', () => { clearHint(); game.setRack('8ball'); say('Đã xếp 8 bi.'); }, 'small'),
-        btn('Bàn trống', () => { clearHint(); game.setRack('empty'); say('Bàn trống: chỉ còn bi cái.'); }, 'small')),
+      row(btn('Xếp 9 bi', () => { clearHint(); tuck(); game.setRack('9ball'); say('Đã xếp 9 bi.'); }, 'small'), btn('Xếp 8 bi', () => { clearHint(); tuck(); game.setRack('8ball'); say('Đã xếp 8 bi.'); }, 'small'),
+        btn('Bàn trống', () => { clearHint(); tuck(); game.setRack('empty'); say('Bàn trống: chỉ còn bi cái.'); }, 'small')),
       row(nSel, btn('Bàn ngẫu nhiên', () => {
         clearHint(); const list = randomScatter(Number(nSel.value));
         if (!list) { say('Không rải được bi, thử lại.', 'bad'); return; }
-        game.setLayout(list); say(`Đã rải ${Number(nSel.value)} bi mục tiêu ngẫu nhiên.`);
+        tuck(); game.setLayout(list); say(`Đã rải ${Number(nSel.value)} bi mục tiêu ngẫu nhiên.`);
       }, 'small')));
 
     // --- add / remove balls
@@ -2326,7 +2337,8 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
       const id = Number(idSel.value);
       if (layoutNow().some((b) => b.id === id)) { say(`Bi số ${id} đã có trên bàn. Chọn số khác hoặc bỏ nó trước.`, 'bad'); return; }
       if (!game.pickPoint || typeof game.addBall !== 'function') { say('Bản này chưa hỗ trợ thêm bi.', 'bad'); return; }
-      say(`${KT('Bấm vào chỗ trống trên bàn', 'Chạm vào chỗ trống trên bàn')} để đặt bi số ${id} (${KT('Esc để hủy', 'nút Hủy để hủy')}).`);
+      tuck();
+      say(`${KT('Bấm vào chỗ trống trên bàn', 'Chạm vào chỗ trống trên bàn')} để đặt bi số ${id} (${KT('Esc để hủy', 'nút Hủy chọn để hủy')}).`);
       cancelPick = game.pickPoint((pt) => {
         cancelPick = null; showCancel(false); if (!pt) { say('Đã hủy.'); return; }
         const chk = canPlaceBall(layoutNow(), pt);
@@ -2339,7 +2351,8 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     function startRemove() {
       stopPick();
       if (!game.pickBall || typeof game.removeBall !== 'function') { say('Bản này chưa hỗ trợ bỏ bi.', 'bad'); return; }
-      say(`${KT('Bấm vào bi muốn bỏ (Esc để hủy)', 'Chạm vào bi muốn bỏ (nút Hủy để hủy)')}. Bi cái không bỏ được.`);
+      tuck();
+      say(`${KT('Bấm vào bi muốn bỏ (Esc để hủy)', 'Chạm vào bi muốn bỏ (nút Hủy chọn để hủy)')}. Bi cái không bỏ được.`);
       cancelPick = game.pickBall((id) => {
         cancelPick = null; showCancel(false); if (id == null) { say('Đã hủy.'); return; }
         if (id === 0) { say('Bi cái không bỏ được.', 'bad'); return; }
@@ -2357,8 +2370,8 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     const bih = h('input', { type: 'checkbox' });
     bih.addEventListener('change', () => {
       if (typeof game.setBallInHand !== 'function') { say('Bản này chưa hỗ trợ bóng trong tay.', 'bad'); bih.checked = false; return; }
-      game.setBallInHand(bih.checked);
-      say(bih.checked ? 'Bóng trong tay: kéo bi cái tới chỗ bạn muốn rồi thả.' : 'Đã tắt bóng trong tay.');
+      game.setBallInHand(bih.checked); tuck();
+      if (!bih.checked || !userMin) say(bih.checked ? 'Bóng trong tay: kéo bi cái tới chỗ bạn muốn rồi thả.' : 'Đã tắt bóng trong tay.');   // folded: the table already says it
     });
     session.on('ballInHand', () => say('Đã đặt bi cái.', 'ok'));
     const handSec = section('Bi cái', h('label', { class: 'tt-toggle' }, bih, 'Bóng trong tay (đặt bi cái tự do)'));
@@ -2369,7 +2382,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     [['full', 'Đường đi'], ['ghost', 'Bi ma'], ['off', 'Tắt']].forEach(([id, label]) => gSeg.append(h('button', { type: 'button', 'data-g': id, onclick: () => game.setGuide(id) }, label))); // the 'guide' listener paints and saves
     const alCb = h('input', { type: 'checkbox' }); alCb.checked = fs.aimLine !== false;
     alCb.addEventListener('change', () => { if (game.setAimLine) game.setAimLine(alCb.checked); });
-    const camRow = row(...[['stand', 'Đứng nhìn'], ['stance', 'Xuống bộ'], ['top', 'Từ trên'], ['free', 'Tự do'], ['overlap', 'Độ chồng']].map(([m, t]) => btn(t, () => game.setCameraMode(m), 'small')));
+    const camRow = row(...[['stand', 'Đứng nhìn'], ['stance', 'Xuống bộ'], ['top', 'Từ trên'], ['free', 'Tự do'], ['overlap', 'Độ chồng']].map(([m, t]) => btn(t, () => { game.setCameraMode(m); tuck(); }, 'small')));
     const viewSec = section('Hướng dẫn & góc nhìn', gSeg, h('label', { class: 'tt-toggle' }, alCb, KT('Vạch ngắm (phím L)', 'Vạch ngắm')), camRow);
 
     // --- reset + hint
@@ -2388,7 +2401,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
       hintEl.textContent = '';
       hintEl.append(h('div', { class: 'tt-card' }, h('b', null, `${ballNameVi(best.targetId)} → ${pocketNameVi(best.pocket)} (${best.fraction.label})`), h('ul', null, ...best.explanation.slice(0, 2).map((t) => h('li', null, t))),
         best.explanation.length > 2 ? h('details', null, h('summary', { class: 'tt-dim' }, 'Giải thích chi tiết'), h('ul', null, ...best.explanation.slice(2).map((t) => h('li', null, t)))) : null),
-        row(btn('Ngắm giúp tôi', () => { game.aimAt(best.ghost.x, best.ghost.z); game.setShot({ power: best.recommended.power, spinX: best.recommended.spinX, spinY: best.recommended.spinY }); game.toast(KT('Đã ngắm — bấm phím 2 để xuống bộ rồi bắn', 'Đã ngắm — bấm nút Xuống bộ rồi bắn'), 1600); }, 'primary small'),
+        row(btn('Ngắm giúp tôi', () => { tuck(); game.aimAt(best.ghost.x, best.ghost.z); game.setShot({ power: best.recommended.power, spinX: best.recommended.spinX, spinY: best.recommended.spinY }); game.toast(KT('Đã ngắm — bấm phím 2 để xuống bộ rồi bắn', 'Đã ngắm — bấm nút Xuống bộ rồi bắn'), 1600); }, 'primary small'),
           btn('Tắt gợi ý', clearHint, 'small')));
     }
     const actSec = section('Cú đánh', row(btn(KT('Đặt lại (T)', 'Đặt lại'), () => game.undoShot(), 'small primary'), btn('Gợi ý cú này', hint, 'small')), hintEl);
@@ -2404,7 +2417,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
       if (!list.length) { listEl.append(h('div', { class: 'tt-dim' }, 'Chưa có bàn nào được lưu.')); return; }
       list.forEach((it) => listEl.append(h('div', { class: 'tt-saved' },
         h('div', { class: 'tt-grow' }, h('div', { style: 'font-weight:600' }, it.name), h('div', { class: 'tt-sub' }, `${it.balls.length - 1} bi`)),
-        btn('Tải', () => { stopPick(); clearHint(); game.setLayout(it.balls); say(`Đã tải bàn "${it.name}".`, 'ok'); syncId(); }, 'small primary'),
+        btn('Tải', () => { stopPick(); clearHint(); tuck(); game.setLayout(it.balls); say(`Đã tải bàn "${it.name}".`, 'ok'); syncId(); }, 'small primary'),
         btn('Xóa', () => { if (!storeLayouts(loadLayouts().filter((x) => x.name !== it.name))) say('Không xóa được (bộ nhớ không ghi được).', 'bad'); paintSaved(); }, 'small'))));
     }
     function saveCurrent() {
@@ -2428,12 +2441,13 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
       h('p', { class: 'tt-dim' }, 'Bàn của bạn: bày bi tùy ý, đánh bao nhiêu lần cũng được, đặt lại không giới hạn.'),
       msgEl, tableSec, ballSec, handSec, actSec, viewSec, saveSec);
     paintG(); paintSaved();
+    setDrawer({ label: 'Bày bi', extra: [h('button', { class: 'tt-btn small tt-quick', type: 'button', onclick: () => game.undoShot() }, 'Đặt lại')] }, true);
 
     // initial state: a 9-ball rack, full guidance, every camera
     game.lockInput({}); if (game.allowCameras) game.allowCameras(null);
     game.setRack('9ball'); game.setGuide(fs.guide); if (game.setAimLine) game.setAimLine(fs.aimLine !== false);
     if (typeof game.setBallInHand === 'function') game.setBallInHand(false);
-    game.setCameraMode('stand'); syncId();
+    game.setCameraMode('stand'); syncId(); ready = true;
     // only now: the setup above must not overwrite the saved choice with the previous mode's values
     session.on('guide', ({ level, aimLine }) => { fs.guide = level; fs.aimLine = aimLine; saveStore(); paintG(); });
   }
@@ -2730,6 +2744,7 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
     root.append(header('Gợi ý cú đánh', home, 'Phòng tập'),
       h('p', { class: 'tt-dim' }, 'Huấn luyện viên xem các bi còn trên bàn và chọn ba cú dễ nhất. Bấm một cú để xem chi tiết.'),
       h('div', { class: 'tt-actions' }, btn('Làm mới', refresh, 'small')), listEl, detail);
+    setDrawer({ label: 'Xem gợi ý' }, false);
     let shots = [];
     function tag(a) {
       if (a.blocked) return h('span', { class: 'tt-tag blocked' }, 'Bị chắn');
@@ -2753,8 +2768,8 @@ export function initTutorial(game, panelEl, { keys, cat = null } = {}) {
       detail.textContent = '';
       detail.append(h('div', { class: 'tt-card' }, h('b', null, `${ballNameVi(a.targetId)} → ${pocketNameVi(a.pocket)}`), h('ul', null, ...a.explanation.map((t) => h('li', null, t)))),
         h('div', { class: 'tt-actions' },
-          btn('Ngắm giúp tôi', () => { game.aimAt(a.ghost.x, a.ghost.z); game.setShot({ power: a.recommended.power, spinX: a.recommended.spinX, spinY: a.recommended.spinY }); game.toast(KT('Đã ngắm — xuống bộ (phím 2) và bắn', 'Đã ngắm — bấm nút Xuống bộ rồi bắn'), 1800); }, 'primary'),
-          btn('Tự ngắm', () => game.toast('Dùng các điểm đánh dấu để tự ngắm', 1500), '')));
+          btn('Ngắm giúp tôi', () => { tuck(); game.aimAt(a.ghost.x, a.ghost.z); game.setShot({ power: a.recommended.power, spinX: a.recommended.spinX, spinY: a.recommended.spinY }); game.toast(KT('Đã ngắm — xuống bộ (phím 2) và bắn', 'Đã ngắm — bấm nút Xuống bộ rồi bắn'), 1800); }, 'primary'),
+          btn('Tự ngắm', () => { tuck(); game.toast('Dùng các điểm đánh dấu để tự ngắm', 1500); }, '')));
     }
     session.on('stopped', () => session.after(600, refresh));
     session.on('shoot', () => { detail.textContent = ''; listEl.textContent = ''; game.showMarkers([]); game.highlightPocket(null); hlBall(null); });

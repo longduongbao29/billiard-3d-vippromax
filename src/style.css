@@ -258,7 +258,7 @@ html:not(.touch) .pop { background: rgba(13, 16, 20, .78); -webkit-backdrop-filt
   background: rgba(13, 16, 20, .9); border: 1px solid var(--hair); border-radius: 999px; box-shadow: var(--lift);
   opacity: 0; transform: translate(-50%, 6px); transition: opacity 180ms ease, transform 180ms ease; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#cancel-pick { display: none; position: absolute; left: 50%; top: calc(var(--hud-y, var(--hud-top)) + 36px); transform: translateX(-50%); z-index: 45;
+#cancel-pick { display: none; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 45;
   padding: 0 18px; background: var(--surface-2); border: 1px solid var(--bad); border-radius: 999px; }
 #cancel-pick.show { display: inline-flex; }
 
