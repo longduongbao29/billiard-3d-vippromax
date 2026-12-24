@@ -27,7 +27,7 @@ async function go() {
   const closed = on('closed'); await say({ step: 'echo ok' }); await P.disconnect(); await closed; await P.stop(); await wait(3000); // until the desktop has closed its own room, which has the same port here
   const joined = on('connected'), first = on('line'); console.log('SMOKE', 'hosting'); const room = await P.host({ kind: 'wifi', name: 'iPhone' }); console.log('SMOKE', JSON.stringify(room));
   await joined; const hi = JSON.parse((await first).line); await say({ step: 'host ok', room, hi, errors }); await wait(1000); await P.disconnect(); await P.stop(); await wait(1500);
-  const press = async (t) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && x.innerText.includes(t)); if (b) { b.click(); return true; } await wait(250); } return false; };
+  const press = async (t) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && (x.innerText + ' ' + (x.getAttribute('aria-label') || '')).includes(t)); if (b) { b.click(); return true; } await wait(250); } return false; };
   const a = await press('Chơi ngay'); await wait(2000); const b = await press('Bắt đầu trận'); await wait(7000);
   console.log('SMOKE', JSON.stringify({ step: 'match', a, b, text: document.body.innerText.slice(0, 200), errors }));
 }`;
