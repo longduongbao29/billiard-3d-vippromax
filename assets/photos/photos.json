@@ -1,0 +1,174 @@
+[
+  {
+    "file": "grip-forearm.jpg",
+    "key": "grip",
+    "caption": "Tay sau cầm phía cuối cơ, cẳng tay buông gần như thẳng đứng xuống cây cơ. Khuỷu tay là điểm cao nhất của cánh tay.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-08_04.jpg"
+  },
+  {
+    "file": "grip-loose.jpg",
+    "key": "grip-loose",
+    "caption": "Bàn tay ôm nhẹ quanh cơ, không siết thành nắm đấm: cơ nằm trên các ngón tay, cổ tay thả xuống.",
+    "credit": "Erwin Dionisio, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:ED4_2730.jpg"
+  },
+  {
+    "file": "grip-wrist.jpg",
+    "key": "grip-wrist",
+    "caption": "Cổ tay nối thẳng theo cẳng tay, không bẻ vào hay bẻ ra. (Ảnh chụp lúc đang kéo cơ về nên cẳng tay hơi ngả ra sau.)",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-04_09.jpg"
+  },
+  {
+    "file": "stance-legs.jpg",
+    "key": "stance",
+    "caption": "Hai chân mở rộng làm đế, một chân trước một chân sau; thân cúi thấp dọc theo cơ mà vẫn vững.",
+    "credit": "barfisch, Wikimedia Commons",
+    "license": "CC BY-SA 3.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:2014_German_Masters_Day5_Session2_Final09.jpg",
+    "tall": true
+  },
+  {
+    "file": "stance-side-full.jpg",
+    "key": "stance-side",
+    "caption": "Nhìn ngang: gập người từ hông, lưng dài và phẳng, đầu hạ xuống phía trên cây cơ, tay trước duỗi ra.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_and_Marcel_Eckardt_at_Snooker_German_Masters_(DerHexer)_2015-02-08_02.jpg"
+  },
+  {
+    "file": "stance-chin-side.jpg",
+    "key": "stance-side",
+    "caption": "Cằm gần như chạm cơ, mắt nhìn dọc theo thân cơ ra phía trước.",
+    "credit": "Martin Rulsch, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Judd_Trump_at_Snooker_German_Masters_(Martin_Rulsch)_2014-02-01_20.jpg"
+  },
+  {
+    "file": "stance-front-pro.jpg",
+    "key": "stance-side",
+    "caption": "Nhìn thẳng từ phía trước một cơ thủ chuyên nghiệp: đầu hạ thấp, cằm gần như chạm cơ, hai mắt nằm ngay trên đường cơ. Tay trước duỗi dài, cầu tay đặt chắc trên mặt bàn.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shaun_Murphy_at_Snooker_German_Masters_(DerHexer)_2015-02-08_22.jpg"
+  },
+  {
+    "file": "bridge-open-v.jpg",
+    "key": "bridge-open",
+    "caption": "Cầu tay mở: các ngón xòe và tì xuống vải, ngón cái nâng lên cạnh ngón trỏ, cơ trượt trong rãnh giữa hai ngón.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-04_08.jpg"
+  },
+  {
+    "file": "bridge-open-near.jpg",
+    "key": "bridge-open",
+    "caption": "Cầu tay mở nhìn gần: cườm tay và các đầu ngón áp chắc xuống bàn, đầu cơ hướng vào giữa bi cái.",
+    "credit": "PattayaPatrol, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:DFC_0931_A_focused_player_leans_over_a_blue_pool_table_lining_up_a_shot_with_her_cue_as_colorful_balls_sit_ready_on_the_felt.jpg"
+  },
+  {
+    "file": "bridge-open-front.jpg",
+    "key": "bridge-open",
+    "caption": "Cầu tay mở (chữ V) nhìn từ phía trước: lòng bàn tay và các ngón áp xuống bàn, ngón cái dựng lên ép vào đốt ngón trỏ tạo rãnh chữ V để cơ nằm trong đó. Cằm thấp, mắt nhìn dọc theo cơ.",
+    "credit": "PattayaPatrol (Flickr)",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:DSCF0501_A_focused_player_lines_up_a_precision_shot_under_neon_lights_at_a_blue-felt_pool_table.jpg"
+  },
+  {
+    "file": "bridge-closed-near.jpg",
+    "key": "bridge-closed",
+    "caption": "Cầu tay vòng: ngón trỏ cuộn qua trên cơ và khép lại, ba ngón còn lại chống xuống bàn.",
+    "credit": "RailbirdJAM, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Keith_McCready_Side_Arm_Stroke.jpg"
+  },
+  {
+    "file": "bridge-closed-arm.jpg",
+    "key": "bridge-closed",
+    "caption": "Cầu tay vòng nhìn từ phía trước: cơ đi xuyên qua vòng ngón trỏ nên không thể nảy lên.",
+    "credit": "Isles Yacht Club, Wikimedia Commons",
+    "license": "CC BY 2.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Glenn_Frazee_(12001058775).jpg"
+  },
+  {
+    "file": "bridge-rail.jpg",
+    "key": "bridge-rail",
+    "caption": "Cầu tay trên băng: bàn tay đặt trên thành bàn vì không còn đủ chỗ đặt trên mặt vải.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_and_Marcel_Eckardt_at_Snooker_German_Masters_(DerHexer)_2015-02-08_02.jpg"
+  },
+  {
+    "file": "bridge-open-side.jpg",
+    "key": "bridge-length",
+    "caption": "Cầu tay mở nhìn chéo: tay trước duỗi thẳng, bàn tay đặt chắc trên bàn cách bi cái khoảng một gang tay, cơ trượt qua rãnh giữa ngón cái và ngón trỏ.",
+    "credit": "PattayaPatrol (Flickr)",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:DFC_0648_A_focused_player_lines_up_a_shot_at_a_pool_table_in_a_dimly_lit_billiards_hall_cue_in_hand_and_eyes_on_the_white_ball.jpg"
+  },
+  {
+    "file": "bridge-near-cueball.jpg",
+    "key": "bridge-length",
+    "caption": "Cầu tay đặt sát bi cái: ngón tay xòe làm chân đỡ, cơ tựa trên rãnh tay. Cầu tay càng gần bi thì đầu cơ càng khó lệch.",
+    "credit": "Sergio Scarimbolo",
+    "license": "Phạm vi công cộng",
+    "source": "https://commons.wikimedia.org/wiki/File:PoolDSG.jpg"
+  },
+  {
+    "file": "stroke-back.jpg",
+    "key": "stroke",
+    "caption": "Kéo cơ về: cẳng tay đưa ra sau, đầu và cầu tay đứng yên.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-04_09.jpg",
+    "swap": "Kéo cơ về"
+  },
+  {
+    "file": "stroke-through.jpg",
+    "key": "stroke",
+    "caption": "Đẩy qua bi: cẳng tay đi tới, tay cầm về sát ngực. So với ảnh trước, cầu tay vẫn ở nguyên chỗ cũ.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-04_10.jpg",
+    "swap": "Đẩy qua bi"
+  },
+  {
+    "file": "stroke-tip-cueball.jpg",
+    "key": "stroke-tip",
+    "caption": "Đầu cơ dừng sát bi cái trước khi đánh: nhắm đúng điểm muốn chạm (ở đây là chính giữa bi). Đánh xong, đầu cơ phải tiếp tục đi thẳng xuyên qua chỗ bi vừa nằm.",
+    "credit": "Michael Maggs, Wikimedia Commons",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:To_pot_the_red.jpg"
+  },
+  {
+    "file": "chalk-tip.jpg",
+    "key": "chalk",
+    "caption": "Lơ phủ đều trên mặt đầu cơ.",
+    "credit": "Fcb981, Wikimedia Commons",
+    "license": "CC BY-SA 3.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Billiard_Chalk_and_Cue.jpg"
+  },
+  {
+    "file": "chalk-player.jpg",
+    "key": "chalk",
+    "caption": "Đánh lơ giữa hai cú: thành thói quen, cú nào cũng làm.",
+    "credit": "DerHexer, Wikimedia Commons",
+    "license": "CC BY-SA 4.0 (đã cắt khung)",
+    "source": "https://commons.wikimedia.org/wiki/File:Mark_Selby_at_Snooker_German_Masters_(DerHexer)_2015-02-04_11.jpg",
+    "tall": true
+  },
+  {
+    "file": "rack-hands.jpg",
+    "key": "rack",
+    "caption": "Hai tay ép khung cho các bi sát vào nhau trước khi nhấc khung ra.",
+    "credit": "TagTeamDesign, Wikimedia Commons",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Billiard_Balls_and_Rack.jpg"
+  }
+]

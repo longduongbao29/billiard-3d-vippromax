@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 220" width="780" height="220">
+  <title>Billiard 3D VipProMax</title>
+  <defs>
+    <radialGradient id="bt-felt" cx="50%" cy="40%" r="78%">
+      <stop offset="0" stop-color="#25b071"/>
+      <stop offset="0.55" stop-color="#0d6a43"/>
+      <stop offset="1" stop-color="#042617"/>
+    </radialGradient>
+    <radialGradient id="bt-ball" cx="36%" cy="26%" r="80%">
+      <stop offset="0" stop-color="#6a7079"/>
+      <stop offset="0.3" stop-color="#24272d"/>
+      <stop offset="0.75" stop-color="#0a0b0e"/>
+      <stop offset="1" stop-color="#2a3a36"/>
+    </radialGradient>
+    <radialGradient id="bt-disc" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.7" stop-color="#f3efe4"/>
+      <stop offset="1" stop-color="#cfc8b6"/>
+    </radialGradient>
+    <linearGradient id="bt-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bt-cue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b9823f"/>
+      <stop offset="0.4" stop-color="#ffe3ae"/>
+      <stop offset="1" stop-color="#a66c2c"/>
+    </linearGradient>
+    <linearGradient id="bt-butt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5c1217"/>
+      <stop offset="0.4" stop-color="#d8433f"/>
+      <stop offset="1" stop-color="#480c10"/>
+    </linearGradient>
+  </defs>
+  <svg x="10" y="10" width="200" height="200" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="url(#bt-felt)"/>
+  
+  <g>
+    <g id="bt-stick" transform="rotate(45 256 256)">
+      <path d="M248-44h16l7 390h-30Z" fill="url(#bt-cue)"/>
+      <path d="M241 346h30l5 210h-40Z" fill="url(#bt-butt)"/>
+      <path d="M240.700 356h30.600l.4 14h-31.400Z" fill="#ffc233"/>
+      <path d="M247.500-20h17v-14h-17Z" fill="#fff"/><path d="M248-34h16v-14h-16Z" fill="#2f7fd0"/>
+    </g>
+    <g transform="rotate(-45 256 256)">
+      <path d="M248-44h16l7 390h-30Z" fill="url(#bt-cue)"/>
+      <path d="M241 346h30l5 210h-40Z" fill="url(#bt-butt)"/>
+      <path d="M240.700 356h30.600l.4 14h-31.400Z" fill="#ffc233"/>
+      <path d="M247.500-20h17v-14h-17Z" fill="#fff"/><path d="M248-34h16v-14h-16Z" fill="#2f7fd0"/>
+    </g>
+    <ellipse cx="262" cy="280" rx="160" ry="156" fill="#000" opacity="0.38"/>
+    <circle cx="256" cy="256" r="154" fill="url(#bt-ball)"/>
+    <circle cx="256" cy="262" r="80" fill="url(#bt-disc)"/>
+    <g fill="none" stroke="#0c0d10" stroke-width="20">
+      <ellipse cx="256" cy="236" rx="21" ry="19"/>
+      <ellipse cx="256" cy="284" rx="27" ry="25"/>
+    </g>
+    <path d="M150 196C166 142 212 114 262 114 306 114 340 134 356 164 322 150 282 146 246 154 206 162 174 178 150 196Z" fill="url(#bt-shine)"/>
+  </g>
+  </svg>
+  <text x="240" y="112" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="700" fill="#ffffff">Billiard <tspan fill="#ffc233">3D</tspan></text>
+  <text x="243" y="174" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="50" font-weight="800" font-style="italic" letter-spacing="4" fill="#ffc233">VipProMax</text>
+</svg>

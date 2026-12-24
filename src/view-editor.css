@@ -1,0 +1,35 @@
+/* sliders in the settings and the live editor of the aiming views (src/view-editor.js) */
+.rg-row { display: grid; gap: 4px; padding: 10px 0; }
+.rg-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rg-label { font-size: 14.5px; color: var(--ink); }
+.rg-val { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.rg-hint { font-size: 12.5px; color: var(--dim); }
+.rg-input { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.rg-input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line-2) var(--p, 50%)); }
+.rg-input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #f4f1e8; border: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); transition: transform .14s ease; }
+.rg-input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.rg-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.rg-open { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; background: transparent; border: 0; color: var(--ink); text-align: left; cursor: pointer; }
+.rg-open .ic { color: var(--accent); }
+.rg-open-text { flex: 1; display: grid; gap: 2px; }
+.rg-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+.ve-layer { position: absolute; inset: 0; z-index: 60; touch-action: none; cursor: ns-resize; }
+.ve-layer[hidden] { display: none; }
+.ve-card { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; width: 320px; max-height: calc(100% - var(--titlebar-h, 0px) - 24px); overflow-y: auto; padding: 16px 20px; cursor: default; touch-action: pan-y;
+  background: rgba(9, 11, 13, .86); border: 0; border-radius: 8px; box-shadow: var(--lift), inset 0 2px 0 var(--accent); animation: ve-in .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes ve-in { from { opacity: 0; transform: translateX(26px); } }
+.ve-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+.ve-tab { min-height: 44px; border: 0; background: transparent; box-shadow: inset 0 -2px 0 rgba(255, 255, 255, .14); color: #a9afb5; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.ve-tab.on { background: linear-gradient(0deg, rgba(233, 185, 73, .24), transparent); box-shadow: inset 0 -2px 0 var(--accent); color: #fff; font-weight: 600; }
+.ve-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.ve-actions button { min-height: 44px; border-radius: 4px; cursor: pointer; transition: transform .14s ease; }
+.ve-actions button:active { transform: scale(.96); }
+.ve-reset { background: rgba(255, 255, 255, .08); border: 0; color: var(--ink); }
+.ve-done { background: linear-gradient(90deg, #7c2417, #5b1912); box-shadow: inset 4px 0 0 #f2c65a; border: 0; color: #fff; font-weight: 600; }
+.ve-tab:focus-visible, .ve-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ve-hint { margin: 12px 0 0; font-size: 12.5px; color: var(--dim); }
+.compact .ve-card { width: 280px; padding: 10px 14px; right: max(10px, env(safe-area-inset-right)); }
+.compact .ve-card .rg-row { padding: 3px 0; gap: 0; }
+.compact .ve-hint { display: none; }
+@media (prefers-reduced-motion: reduce) { .ve-card { animation: none; } }

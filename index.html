@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Billiard 3D VipProMax</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/tutorial.css">
+  <link rel="stylesheet" href="./src/match.css">
+  <link rel="stylesheet" href="./src/menu.css">
+  <link rel="stylesheet" href="./src/academy.css">
+  <link rel="stylesheet" href="./src/online.css">
+  <link rel="stylesheet" href="./src/view-editor.css">
+  <link rel="stylesheet" href="./src/emotes.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    /* PC: no native title bar, the picture runs under the window buttons. The variable is 0 on phones and in full screen. */
+    :root{--titlebar-h:env(titlebar-area-height,0px)}
+    #titlebar{position:fixed;left:0;top:0;width:env(titlebar-area-width,0px);height:var(--titlebar-h);z-index:99998;-webkit-app-region:drag}
+    #boot-splash{position:fixed;inset:0;z-index:99999;background:#0c0f12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;opacity:1;transition:opacity .45s ease;touch-action:none}
+    #boot-splash.bs-out{opacity:0;pointer-events:none}
+    #boot-splash img{width:min(560px,78vw);max-height:44vh;object-fit:contain;animation:bs-in .7s cubic-bezier(.2,.7,.2,1) both}
+    #boot-splash .bs-bar{width:min(220px,50vw);height:3px;border-radius:2px;background:rgba(233,185,73,.18);overflow:hidden}
+    #boot-splash .bs-bar i{display:block;height:100%;border-radius:2px;background:#e9b949;transform:scaleX(.06);transform-origin:0 50%;transition:transform .2s ease}
+    @keyframes bs-in{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+    @media (prefers-reduced-motion:reduce){#boot-splash img{animation:none}}
+  </style>
+</head>
+<body>
+  <div id="titlebar"></div>
+  <div id="boot-splash" aria-hidden="true"><img src="./assets/logo-full.svg" alt="Billiard 3D VipProMax"><div class="bs-bar"><i></i></div></div>
+  <script>
+    (function () {
+      var t0 = Date.now(), done = false;
+      function hide() {
+        if (done) return; done = true;
+        var el = document.getElementById('boot-splash'); if (!el) return;
+        el.classList.add('bs-out');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 520);
+      }
+      // app.js reports how far the pictures and the table are; the cover goes when everything can be shown at once
+      window.bootStep = function (share) { var i = document.querySelector('#boot-splash i'); if (i) i.style.transform = 'scaleX(' + Math.max(.06, share) + ')'; };
+      window.bootDone = function () { setTimeout(hide, Math.max(0, 700 - (Date.now() - t0))); };
+      setTimeout(hide, 10000);
+    })();
+  </script>
+  <div id="app">
+    <div id="stage">
+      <div id="view"></div>
+      <!-- UI widgets are created by src/ui.js inside #stage -->
+    </div>
+    <aside id="side-panel"></aside>
+  </div>
+  <div id="rotate-overlay"><div class="ro-icon"><svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></svg></div><div>Xoay ngang điện thoại để chơi</div></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

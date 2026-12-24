@@ -1,0 +1,8 @@
+{
+  "appId": "com.billiardtrainer.app",
+  "appName": "Billiard 3D VipProMax",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#0b1f17" },
+  "ios": { "backgroundColor": "#0b1f17", "contentInset": "never" }
+}
