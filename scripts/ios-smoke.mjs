@@ -1,6 +1,6 @@
 // macOS only (CI): builds the app for the simulator with a small driver script in the page, then plays the desktop side of
 // the two-player link against it: the app finds a room, joins, talks; then it hosts and the desktop joins. Ends with screenshots.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -13,7 +13,8 @@ mkdirSync('smoke-out', { recursive: true });
 const driver = `
 const errors = []; addEventListener('error', (e) => errors.push(String(e.message))); addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-addEventListener('load', async () => {
+addEventListener('load', () => go().catch((e) => console.log('SMOKE', 'stopped:', e.code, e.message)));
+async function go() {
   await wait(4000);
   const P = window.Capacitor.Plugins.PeerLink, on = (e) => new Promise((r) => { const h = P.addListener(e, (d) => { Promise.resolve(h).then((x) => x.remove()); r(d); }); });
   const say = (o) => P.send({ line: JSON.stringify(o) });
@@ -24,12 +25,12 @@ addEventListener('load', async () => {
   await say({ caps: await P.caps(), peer, long, webgl2: !!gl, text: document.body.innerText.slice(0, 80), view: [innerWidth, innerHeight], errors });
   const back = JSON.parse((await echo).line); if (back.long !== long) throw Error('echo differs');
   const closed = on('closed'); await say({ step: 'echo ok' }); await P.disconnect(); await closed; await P.stop(); await wait(3000); // until the desktop has closed its own room, which has the same port here
-  const joined = on('connected'), first = on('line'); const room = await P.host({ kind: 'wifi', name: 'iPhone' });
+  const joined = on('connected'), first = on('line'); console.log('SMOKE', 'hosting'); const room = await P.host({ kind: 'wifi', name: 'iPhone' }); console.log('SMOKE', JSON.stringify(room));
   await joined; const hi = JSON.parse((await first).line); await say({ step: 'host ok', room, hi, errors });
   const press = async (t) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.innerText.includes(t)); if (b) { b.click(); return true; } await wait(250); } return false; };
   const a = await press('Chơi ngay'); await wait(2000); const b = await press('Bắt đầu trận'); await wait(7000);
   await say({ step: 'match', a, b, errors });
-});`;
+}`;
 
 run('xcodebuild', ['-workspace', 'App.xcworkspace', '-scheme', 'App', '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-derivedDataPath', 'build/sim',
   'CODE_SIGNING_ALLOWED=NO', 'build'], { cwd: 'ios/App' });
@@ -69,7 +70,8 @@ const shot = (name) => run('xcrun', ['simctl', 'io', sim.udid, 'screenshot', `sm
 let ok = false;
 try {
   await core.host({ kind: 'wifi', name: 'Máy tính' });
-  run('xcrun', ['simctl', 'launch', sim.udid, APP]);
+  const app = spawn('xcrun', ['simctl', 'launch', '--console-pty', sim.udid, APP], { stdio: ['ignore', 'pipe', 'inherit'] });
+  app.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/SMOKE|PeerLink|error/i.test(l)) console.log('  app log:', l.slice(0, 300)); });
   await until(() => got.some((m) => m.long), 'the app joins the desktop room');
   shot('menu');
   await until(() => got.some((m) => m.step === 'echo ok') && events.closed.length, 'long line both ways, then the app leaves');
