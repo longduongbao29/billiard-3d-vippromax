@@ -205,7 +205,9 @@ class PeerLinkPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func listen(_ call: CAPPluginCall, _ name: String, port: UInt16) {
         let l: NWListener
-        do { l = try NWListener(using: Self.tcp(), on: port == 0 ? .any : NWEndpoint.Port(rawValue: port)!) } catch {
+        let params = Self.tcp()
+        params.allowLocalEndpointReuse = true // the port of the last match may still be closing
+        do { l = try NWListener(using: params, on: port == 0 ? .any : NWEndpoint.Port(rawValue: port)!) } catch {
             return call.reject(error.localizedDescription, "failed")
         }
         listener = l
@@ -224,7 +226,8 @@ class PeerLinkPlugin: CAPPlugin, CAPBridgedPlugin {
                 answered = true
                 self.startBeacon(name, port: Int(p))
                 call.resolve(["addresses": Self.networks(), "port": Int(p)])
-            case .failed(let e):
+            case .failed(let e), .waiting(let e):
+                if case .waiting = state, answered { return } // the network went away and may come back
                 l.cancel()
                 guard self.listener === l else { return }
                 self.listener = nil

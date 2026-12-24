@@ -23,7 +23,7 @@ addEventListener('load', async () => {
   const long = 'ă'.repeat(20000), echo = on('line');
   await say({ caps: await P.caps(), peer, long, webgl2: !!gl, text: document.body.innerText.slice(0, 80), view: [innerWidth, innerHeight], errors });
   const back = JSON.parse((await echo).line); if (back.long !== long) throw Error('echo differs');
-  const closed = on('closed'); await say({ step: 'echo ok' }); await P.disconnect(); await closed; await P.stop();
+  const closed = on('closed'); await say({ step: 'echo ok' }); await P.disconnect(); await closed; await P.stop(); await wait(3000); // until the desktop has closed its own room, which has the same port here
   const joined = on('connected'), first = on('line'); const room = await P.host({ kind: 'wifi', name: 'iPhone' });
   await joined; const hi = JSON.parse((await first).line); await say({ step: 'host ok', room, hi, errors });
   const press = async (t) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.innerText.includes(t)); if (b) { b.click(); return true; } await wait(250); } return false; };
@@ -75,7 +75,7 @@ try {
   await until(() => got.some((m) => m.step === 'echo ok') && events.closed.length, 'long line both ways, then the app leaves');
   core.stop();
   for (let i = 0; ; i++) {
-    try { await core.connect({ kind: 'wifi', address: '127.0.0.1', port: 47821 }); break; } catch (e) { if (i > 20) throw e; await wait(500); }
+    try { await core.connect({ kind: 'wifi', address: '127.0.0.1', port: 47821 }); break; } catch (e) { if (i > 40) { shot('failed'); throw e; } await wait(500); }
   }
   core.send({ line: JSON.stringify({ hello: 'chào' }) });
   await until(() => got.some((m) => m.step === 'host ok'), 'the desktop joins the room of the app');
