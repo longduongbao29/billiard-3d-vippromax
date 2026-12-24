@@ -6,6 +6,7 @@ import { audio } from './audio.js';
 import { icon } from './icons.js';
 import { MEME_SOUNDS } from './meme-sounds.js';
 import { CATALOG, fetchClip } from './meme-catalog.js';
+import { drawFrame } from './video-key.js';
 
 export const EMOTES = [
   { id: 'huh', name: 'Huh?' }, { id: 'laugh', name: 'Cười xỉu' }, { id: 'scream', name: 'Áaaaa' }, { id: 'shock', name: 'Ôi trời' },
@@ -99,7 +100,7 @@ async function readVideo(blob, greenest = 0.3) {
     for (const u of [0.05, 0.25, 0.45, 0.65, 0.85]) {
       v.currentTime = Math.min(dur, MAX_SHOWN / 1000) * u;
       await once(v, 'seeked');
-      g.drawImage(v, 0, 0, w, h);
+      if (!drawFrame(g, v, [0, 0, 1, 1], w, h, false)) g.drawImage(v, 0, 0, w, h);
       const s = findSubject(g.getImageData(0, 0, w, h).data, w, h);
       green += s.green; n++;
       if (s.box && s.green > greenest * 0.66) { seen.push(u); box = box ? [Math.min(box[0], s.box[0]), Math.min(box[1], s.box[1]), Math.max(box[2], s.box[2]), Math.max(box[3], s.box[3])] : s.box; }
@@ -111,7 +112,7 @@ async function readVideo(blob, greenest = 0.3) {
     await once(v, 'seeked');
     const [x0, y0, x1, y1] = crop || [0, 0, 1, 1], W = (x1 - x0) * v.videoWidth, H = (y1 - y0) * v.videoHeight, q = Math.min(1, 160 / Math.max(W, H));
     c.width = Math.max(1, Math.round(W * q)); c.height = Math.max(1, Math.round(H * q));
-    g.drawImage(v, x0 * v.videoWidth, y0 * v.videoHeight, W, H, 0, 0, c.width, c.height);
+    if (!drawFrame(g, v, crop || [0, 0, 1, 1], c.width, c.height, key)) g.drawImage(v, x0 * v.videoWidth, y0 * v.videoHeight, W, H, 0, 0, c.width, c.height);
     if (key) { const im = g.getImageData(0, 0, c.width, c.height); keyOut(im.data); g.putImageData(im, 0, 0); }
     return { dur, green: key, key, crop, thumb: await toBlob(c) };
   } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
@@ -226,8 +227,9 @@ export function createEmotes(stage, { onSend = () => {}, toast = () => {} } = {}
           const kept = { ...e, strip };
           own.set(e.id, kept);
           store.put(kept).catch((err) => console.warn('meme not kept', e.id, err));
-          if (!job.off) { moving.delete(e.id); animate(job.target, kept); }
+          if (!job.off && job.target) { moving.delete(e.id); animate(job.target, kept); }
         }
+        job.done?.();
         filmNext();
       });
     }
@@ -293,6 +295,23 @@ export function createEmotes(stage, { onSend = () => {}, toast = () => {} } = {}
       grid.querySelector(`[data-emote="${id}"] .em-pic`)?.classList.replace('wait', 'none');
       if (!offline && !own.size) { offline = true; render(); }
       return null;
+    }
+  }
+  /** Gets the known clips ready one by one while the player is not at the table (idle() says so), so that the picker opens finished.
+   *  Only where it costs nothing: not on mobile data, and not on a phone that cannot tell. */
+  async function prepare(idle) {
+    const net = navigator.connection, pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const free = () => !net?.saveData && (window.Capacitor?.isNativePlatform?.() ? ['wifi', 'ethernet'].includes(net?.type) : net?.type !== 'cellular');
+    await loaded;
+    for (const id of CLIPS.keys()) {
+      if (hidden.has(id) || own.get(id)?.strip) continue;
+      while (!idle() || !pop.hidden) await pause(1000);
+      if (!own.has(id) && !free()) return;
+      const e = await fetchKnown(id, true);
+      if (!e) { if (offline) return; continue; }
+      while (!idle() || !pop.hidden) await pause(1000);
+      if (!own.get(id).strip) await new Promise((done) => { waiting.push({ e, target: null, pic: el('span'), done }); filmNext(); });
+      await pause(200);
     }
   }
   const choose = (id) => { chosen = chosen === id ? null : id; render(); };
@@ -394,7 +413,7 @@ export function createEmotes(stage, { onSend = () => {}, toast = () => {} } = {}
     v.muted = true; v.playsInline = true; v.loop = true;      // its sound is played by audio.js: one volume, one mute switch
     v.src = urlOf(e.id, e.media);
     if (!frames && (!e.key || !e.crop)) return { node: v, video: v, start: () => v.play().catch(() => {}), stop: () => v.pause() };
-    const c = el('canvas', 'cut'), g = c.getContext('2d', { willReadFrequently: true }), [x0, y0, x1, y1] = (e.key && e.crop) || [0, 0, 1, 1];
+    const c = el('canvas', 'cut'), g = c.getContext('2d'), box = (e.key && e.crop) || [0, 0, 1, 1], [x0, y0, x1, y1] = box;
     let raf = 0, at = -1;
     const draw = () => {
       raf = requestAnimationFrame(draw);
@@ -402,8 +421,10 @@ export function createEmotes(stage, { onSend = () => {}, toast = () => {} } = {}
       at = v.currentTime;
       const W = (x1 - x0) * v.videoWidth, H = (y1 - y0) * v.videoHeight, q = Math.min(1, size / Math.max(W, H)), w = Math.max(1, Math.round(W * q)), h = Math.max(1, Math.round(H * q));
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      g.drawImage(v, x0 * v.videoWidth, y0 * v.videoHeight, W, H, 0, 0, w, h);
-      if (e.key) { const im = g.getImageData(0, 0, w, h); keyOut(im.data); g.putImageData(im, 0, 0); }
+      if (!drawFrame(g, v, box, w, h, e.key)) {
+        g.drawImage(v, x0 * v.videoWidth, y0 * v.videoHeight, W, H, 0, 0, w, h);
+        if (e.key) { const im = g.getImageData(0, 0, w, h); keyOut(im.data); g.putImageData(im, 0, 0); }
+      }
       s.onFrame?.(c, at);
     };
     const s = { node: c, video: v, start: () => { v.play().catch(() => {}); draw(); }, stop: () => { cancelAnimationFrame(raf); v.pause(); if (frames) { v.removeAttribute('src'); v.load(); } } };
@@ -441,6 +462,6 @@ export function createEmotes(stage, { onSend = () => {}, toast = () => {} } = {}
     showing[side] = end;
   }
 
-  store.all().then((list) => { for (const e of list) own.set(e.id, e); render(); }, (err) => console.warn('own memes unavailable', err));
-  return { play, addFiles, toggle: () => setOpen(pop.hidden), isOpen: () => !pop.hidden, close: () => setOpen(false) };
+  const loaded = store.all().then((list) => { for (const e of list) own.set(e.id, e); render(); }, (err) => console.warn('own memes unavailable', err));
+  return { play, addFiles, prepare, toggle: () => setOpen(pop.hidden), isOpen: () => !pop.hidden, close: () => setOpen(false) };
 }

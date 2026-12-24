@@ -1,6 +1,6 @@
 {
   "name": "billiard-trainer",
-  "version": "2.9.1",
+  "version": "2.9.2",
   "description": "Game bi-a 3D miễn phí, mã nguồn mở cho Windows, Android và iPhone",
   "main": "electron-main.js",
   "directories": {

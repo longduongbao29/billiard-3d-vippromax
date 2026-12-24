@@ -25,5 +25,7 @@ export async function fetchClip(url) {
   if (!http) throw new Error('no network access');
   const r = await http.get({ url, responseType: 'blob', connectTimeout: 15000, readTimeout: 30000 });
   if (r.status !== 200) throw new Error('http ' + r.status);
-  return new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: 'video/mp4' });
+  const s = atob(r.data), b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);   // Uint8Array.from with a function takes many times longer
+  return new Blob([b], { type: 'video/mp4' });
 }

@@ -1521,6 +1521,7 @@ readFirst((k) => window.bootStep?.(k * 0.85)).then(() => {
   try { scene.warmUp(); scene.render(); } catch (e) { console.warn('warm-up', e); }
   window.bootStep?.(1);
   window.bootDone?.();
-  readLater([() => audio.warm()], () => menu.covers() || (menu.isOpen() && !document.hidden));
+  const idle = () => menu.covers() || (menu.isOpen() && !document.hidden);
+  readLater([() => audio.warm()], idle).then(() => emotes.prepare(idle)).catch((e) => console.warn('memes', e));
 });
 if (window.Capacitor?.isNativePlatform?.()) import('./mobile.js').then((m) => m.initMobile(game)).catch((e) => console.error('mobile init failed', e));

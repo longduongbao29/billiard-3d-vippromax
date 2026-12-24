@@ -9,6 +9,10 @@ const REPO = 'https://github.com/longduongbao29/billiard-3d-vippromax';
 // stops, although they were asked for. Start with --reduce-motion to honour the system setting instead.
 if (!process.argv.includes('--reduce-motion')) app.commandLine.appendSwitch('force-prefers-no-reduced-motion');
 
+// A laptop with two graphics chips: WebGL asks for the fast one, but the window itself was shown by the other. Every picture then went
+// from one to the other, and Windows held the game for 0.4 s every second or two (DXGI Present). Now one chip does both.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
 // The app was called BilliardTrainer before: its data stays in that folder, or a renamed app would start without the
 // player's progress, memes and settings. (A test that chose a folder of its own keeps it.)
 if (path.basename(app.getPath('userData')) === app.getName()) app.setPath('userData', path.join(app.getPath('appData'), 'BilliardTrainer'));
