@@ -68,17 +68,19 @@ const until = async (test, what, ms = 120000) => {
 const shot = (name) => run('xcrun', ['simctl', 'io', sim.udid, 'screenshot', `smoke-out/${name}.png`]);
 
 let ok = false;
+let room = 0; // the port of the app's own room: not always 47821, the desktop on the same machine may still hold that one
 try {
   await core.host({ kind: 'wifi', name: 'Máy tính' });
   const app = spawn('xcrun', ['simctl', 'launch', '--console-pty', sim.udid, APP], { stdio: ['ignore', 'pipe', 'inherit'] });
-  app.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/SMOKE|PeerLink|error/i.test(l)) console.log('  app log:', l.slice(0, 300)); });
+  app.stdout.on('data', (d) => {
+    room ||= Number(/SMOKE \{"?.*"port":(\d+)/.exec(String(d))?.[1]) || 0;
+    for (const l of String(d).split('\n')) if (/SMOKE|PeerLink|error/i.test(l)) console.log('  app log:', l.slice(0, 300)); });
   await until(() => got.some((m) => m.long), 'the app joins the desktop room');
   shot('menu');
   await until(() => got.some((m) => m.step === 'echo ok') && events.closed.length, 'long line both ways, then the app leaves');
   core.stop();
-  for (let i = 0; ; i++) {
-    try { await core.connect({ kind: 'wifi', address: '127.0.0.1', port: 47821 }); break; } catch (e) { if (i > 40) { shot('failed'); throw e; } await wait(500); }
-  }
+  await until(() => room, 'the app opens a room');
+  await core.connect({ kind: 'wifi', address: '127.0.0.1', port: room });
   core.send({ line: JSON.stringify({ hello: 'chào' }) });
   await until(() => got.some((m) => m.step === 'host ok'), 'the desktop joins the room of the app');
   await until(() => got.some((m) => m.step === 'match'), 'a match opens');
