@@ -21,7 +21,22 @@ public class MainActivity extends BridgeActivity {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        askForFastestScreen();
         hideSystemBars();
+    }
+
+    /** Some phones show an app at 60 Hz unless it asks for more: ask for the fastest mode at the current resolution. */
+    private void askForFastestScreen() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return;
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode now = display.getMode(), best = now;
+        for (android.view.Display.Mode m : display.getSupportedModes()) {
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()
+                && m.getRefreshRate() > best.getRefreshRate()) best = m;
+        }
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(p);
     }
 
     @Override

@@ -11,6 +11,7 @@ test('pacer: 60, 90, 120 and 144 Hz screens get even frames, never fewer than 60
   assert.ok(Math.abs(drawn(60, 60) - 60) <= 1);
   assert.ok(Math.abs(drawn(120, 60) - 60) <= 1);
   assert.ok(drawn(90, 60) >= 60); assert.ok(drawn(144, 60) >= 60);
+  for (const hz of [60, 90, 120, 144]) assert.ok(Math.abs(drawn(hz, 1000) - hz) <= 1, `every frame at ${hz} Hz`);
   assert.ok(Math.abs(drawn(120, 20) - 20) <= 1); assert.ok(drawn(60, 4) <= 5);
 });
 const run = (g, cost, frames) => { for (let i = 0; i < frames; i++) g.frame(cost(g.ratio, g.level), 16.7); return g.ratio; };
@@ -25,13 +26,13 @@ test('governor: goes down when pixels are the limit, stops where it is smooth, n
 test('governor: gives the sharpness back when lowering it did not help', () => {
   assert.equal(run(new Governor({ max: 2, min: 1.4 }), () => 30, 3000), 2);
 });
-test('governor: extras go before the frame rate, and the frame rate only when nothing else is left', () => {
+test('governor: gives up the extras, and nothing more however slow the machine is', () => {
   const a = new Governor({ max: 1, min: 0.7, step: 0.1 }); run(a, (r, l) => (l ? 16.7 : 26), 3000);
   assert.deepEqual([a.ratio, a.level], [1, 1], 'the processor was the limit: sharp, without extras');
   const b = new Governor({ max: 1, min: 0.7, step: 0.1 }); run(b, () => 40, 3000);
-  assert.equal(b.level, 2);
+  assert.equal(b.level, 1);
   const c = new Governor({ max: 1, min: 0.7, step: 0.1 }); run(c, () => 22, 3000);
-  assert.equal(c.level, 1, '45 frames are better than 30');
+  assert.equal(c.level, 1);
   const d = new Governor({ max: 1, min: 0.7, step: 0.1 }); run(d, () => 16.7, 3000);
   assert.equal(d.level, 0);
 });

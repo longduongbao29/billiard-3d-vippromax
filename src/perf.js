@@ -1,7 +1,7 @@
 // When to draw and how sharp: keeps a phone smooth and cool without touching what the player sees until nothing else is left.
 // Pure logic, no DOM, so it can be tested.
 
-/** Picks which screen refreshes are drawn. A 120 Hz phone gets every second one: 60 even frames look better than 80 uneven ones. */
+/** Picks which screen refreshes are drawn: all of them in a match, evenly spaced ones when fewer are wanted (menu, still table). */
 export class Pacer {
   constructor() { this.gaps = []; this.refresh = 1000 / 60; this.lastTick = 0; this.lastDrawn = -1e9; }
   /** now: time of this refresh (ms); fps: how many frames a second are wanted. Returns true when this one should be drawn. */
@@ -30,7 +30,9 @@ export class Pacer {
 /**
  * What a machine that cannot keep up gives up, one thing at a time and only while it is really too slow:
  *  1. render resolution, in steps down to a floor, and only if that makes it faster (else the processor is the limit and the
- *     sharpness is given back). A machine at less than half speed skips the steps: it goes to the floor and level 1 at once;  2. level 1: shadows, haze and other extras;  3. level 2: a steady 30 frames instead of an uneven 40.
+ *     sharpness is given back). A machine at less than half speed skips the steps: it goes to the floor and level 1 at once;
+ *  2. level 1: shadows, haze and other extras.
+ * The frame rate itself is never capped: a cap at 30 stayed for the rest of the match, long after the machine was free again.
  */
 export class Governor {
   constructor({ max, min, ratio = max, step = 0.2, level = 0 }) {
@@ -65,7 +67,6 @@ export class Governor {
         this.trial = { from: was, mean };
         this.ratio = Math.max(this.min, +(this.ratio - this.step).toFixed(2));
       } else if (this.level === 0) this.level = 1;
-      else if (this.level === 1 && mean > target * 1.4) this.level = 2;
       else return false;
       return true;
     }

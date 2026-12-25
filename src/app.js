@@ -1173,9 +1173,9 @@ function resize() {
 new ResizeObserver(resize).observe(view);
 resize();
 
-// Even frames while something moves (60 on phones, whatever the screen does on a PC), a trickle while nothing does (the picture
+// Every frame the screen can show while something moves, on phones too, a trickle while nothing does (the picture
 // would be the same), next to nothing while a page covers the table. That keeps a phone cool, and a hot phone slows itself down.
-const pacer = new Pacer(), FULL = isTouchDevice || compactGfx ? 60 : 1000;
+const pacer = new Pacer(), FULL = 1000;
 let lastStir = 0, steady = false;
 const stir = () => { lastStir = performance.now(); };
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize']) window.addEventListener(t, stir, { capture: true, passive: true });
@@ -1190,7 +1190,7 @@ function wantedFps(now) {
   const moving = state === 'rolling' || state === 'replay';
   if (!moving && (academy?.isOpen() || online?.isOpen() || ui.isPaused() || ui.isHelpOpen())) return 6;
   if (menu?.isOpen()) return menu.covers() ? 6 : 30;
-  return moving || charging || scene.busy || now - lastStir < 1200 ? (governor?.level === 2 ? 30 : FULL) : 20;
+  return moving || charging || scene.busy || now - lastStir < 1200 ? FULL : 20;
 }
 /** A change costs a slow frame or two: it waits until no ball is rolling. */
 let adapt = false;
