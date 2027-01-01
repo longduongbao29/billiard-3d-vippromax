@@ -441,3 +441,22 @@ drawn in code: `follow(text, spots, box)` runs it to the first thing the text me
   and blast), also while the ball is in hand; 'guard' shuts one pocket for the cue ball only (`physics.setGuardedPocket`, `game.setGuard`).
 - `shot.jump` is set with a slider (0 to 55 degrees, popover of #jump-btn); its text says over which distance a ball is cleared.
 - The mark is drawn once, in assets/logo.svg: `npx electron scripts/make-icons.mjs` makes every icon from it.
+
+## Updates (self-update from GitHub releases)
+
+`src/update-core.js` reads a release (`readRelease(json, platform)`, `isNewer`, `isDownloadUrl`). File = `{url, size, sha256}`.
+
+States, the same on every platform: `{state: 'idle'|'downloading'|'ready'|'error', version, share, message}`; `share` 0..1 while downloading, `message` only with `error`.
+
+**Windows** - `electron-update.js` exports `attachUpdate(ipcMain, { app, net, getWindow })`; handlers `update:call` `(method)` and the event `update:event` (a state).
+The page sees `window.appUpdate = { info(), check(), download(), apply(), on(cb) }`:
+- `info()` -> `{version, can}`; `can: false` when not packaged, not Windows, or the program folder is not writable.
+- `check()` -> `{version} | null` (null: nothing newer). `download()` -> resolves when the new version is unpacked and ready. `apply()` -> quits, swaps, starts again.
+- A version that is ready is also put in place when the player just closes the app (without starting it again).
+- The page never names an address or a path; the main process works out both.
+
+`electron-update-apply.js` is the helper that runs after the app has exited (the unpacked new exe with `ELECTRON_RUN_AS_NODE=1`).
+
+**Android** - Capacitor plugin `AppUpdate`: `download({url, size, sha256, version})`, `install()`, event `progress {share}`. The system asks the player before installing.
+
+**iPhone** - only tells that a version exists and opens the releases page: an unsigned .ipa cannot be installed by an app.
