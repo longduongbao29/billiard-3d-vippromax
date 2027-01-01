@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "package": "electron-packager . Billiard3D-VipProMax --icon=assets/icons/app.ico --platform=win32 --arch=x64 --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/docs --ignore=node_modules/electron --ignore=node_modules/@electron --ignore=node_modules/@capacitor --ignore=^/android --ignore=^/ios --ignore=^/README --ignore=^/\\.github --ignore=^/www --ignore=^/scripts --ignore=^/rust",
+    "package": "electron-packager . Billiard3D-VipProMax --icon=assets/icons/app.ico --platform=win32 --arch=x64 --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/docs --ignore=node_modules/electron --ignore=node_modules/@electron --ignore=node_modules/@capacitor --ignore=^/android --ignore=^/ios --ignore=^/README --ignore=^/\\.github --ignore=^/www --ignore=^/scripts --ignore=^/tools --ignore=^/rust",
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:www": "node scripts/build-www.mjs",
     "ios:sync": "npm run build:www && npx cap sync ios",

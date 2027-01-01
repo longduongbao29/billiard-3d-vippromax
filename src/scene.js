@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BALL_R as R, TABLE } from './physics.js';
 import { CUES } from './cues.js';
 import { ballColor, tableStyle, ballSet, setCurrentSet, setSwapped, caromColor } from './looks.js';
+import { loadPicture, picTexture, flatTexture, clothShader, railUniforms, setRailColours, railShader, tableSeen, ballUniforms, ballShader } from './materials.js';
 export { ballColor };
 
 // the dark balls would draw paths that vanish into a deep cloth: lines use a lifted version of the ball colour
@@ -24,23 +25,40 @@ function canvasTex(w, h, draw, srgb = true, readback = false) {
 // seeded noise so the table looks the same every launch
 function prng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// low-contrast weave: strong per-texel contrast shimmers when the camera moves
+// The cloth's map is not a colour (see materials.js): r = brightness of the weave around 0.8, g and b = its slope (here: none).
+// This one stands in until the scanned-size picture of assets/table is decoded, and stays if that is missing.
 function clothTexture() {
   return canvasTex(512, 512, (g, w, h) => {
     const rnd = prng(7), img = g.createImageData(w, h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const weave = ((x >> 1) + (y >> 1)) % 2 ? 7 : -7;
-        const v = 228 + weave + (rnd() - 0.5) * 34, i = (y * w + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+        const weave = ((x >> 1) + (y >> 1)) % 2 ? 7 : -7;   // low contrast: strong per-texel contrast shimmers as the camera moves
+        const i = (y * w + x) * 4;
+        img.data[i] = 204 + weave + (rnd() - 0.5) * 32; img.data[i + 1] = img.data[i + 2] = 128; img.data[i + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
-  });
+  }, false);
 }
 
+// what painted and metal rails carry in place of wood grain: fine brushing along the rail
+function brushedTexture() {
+  return canvasTex(512, 256, (g, w, h) => {
+    const rnd = prng(13);
+    g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = rnd() < 0.5 ? '#fff' : '#000'; g.globalAlpha = 0.03 + rnd() * 0.12;
+      const x = rnd() * w, y = rnd() * h, l = 30 + rnd() * 180;
+      g.fillRect(x, y, l, 1); g.fillRect(x - w, y, l, 1);
+    }
+    g.globalAlpha = 1;
+  }, false);
+}
+// which scanned veneer each wooden style is cut from (tools/table/CREDITS.md); the style's colours tint it
+const VENEER = { classic: 'straight', midnight: 'straight', royal: 'flow', oak: 'flow', desert: 'burl' };
+
 // grain runs along u and repeats seamlessly: every wave has a whole number of periods across the canvas
-function woodTex(base, dark, light, { w = 2048, h = 512, lines = 240, seed = 3 } = {}) {
+function woodTex(base, dark, light, { w = 2048, h = 512, lines = 240, seed = 3, srgb = true } = {}) {
   return canvasTex(w, h, (g) => {
     const rnd = prng(seed);
     g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -61,7 +79,7 @@ function woodTex(base, dark, light, { w = 2048, h = 512, lines = 240, seed = 3 }
     g.globalAlpha = 0.28; g.fillStyle = dark;
     for (let i = 0; i < 2600; i++) g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 7, 1);   // pores
     g.globalAlpha = 1;
-  });
+  }, srgb);
 }
 
 // flat number disc, mapped onto the sphere by ballTexture
@@ -356,8 +374,16 @@ function clothOutline() {
 
 /** Cushion along one rail: nose exactly on TABLE.rails, ends mitred back into the pockets. */
 function cushionGeometry(rail) {
-  const H = TABLE.cushionHeight;
-  const prof = [[-0.018, 0], [0, H], [-CUSHION, TOP], [-CUSHION, 0]];   // [towards the bed, height]
+  const H = TABLE.cushionHeight, E = 0.0045;
+  const toward = (p, q) => { const k = E / Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; };
+  const foot = [-0.018, 0], nose = [0, H], back = [-CUSHION, TOP];
+  // two points just below and above the nose carry normals that turn smoothly over it: it reads as rounded rubber under cloth
+  const prof = [foot, toward(nose, foot), nose, toward(nose, back), back, [-CUSHION, 0]];   // [towards the bed, height]
+  const shade = [0.5, 0.93, 1.06, 1, 0.9, 0.5];
+  const out = prof.map((p, k) => { const q = prof[(k + 1) % prof.length], d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...d); return [d[1] / l, -d[0] / l]; });   // of edge k
+  const mid = (a, b) => { const l = Math.hypot(a[0] + b[0], a[1] + b[1]); return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; };
+  const lower = out[0], upper = out[3], round = mid(lower, upper);
+  const ends = { 0: [out[0], out[0]], 1: [lower, round], 2: [round, upper], 3: [out[3], out[3]], 4: [out[4], out[4]], 5: [out[5], out[5]] };
   const ax = rail.a.x, az = rail.a.z;
   const dx = rail.b.x - ax, dz = rail.b.z - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
   // how far the facing runs past the nose end per metre of depth: 45° at corners, about 70° at the side pockets
@@ -368,18 +394,30 @@ function cushionGeometry(rail) {
     const shift = (end ? 1 : -1) * -n * slope(q);
     return [q.x + rail.n.x * n + ux * shift, y, q.z + rail.n.z * n + uz * shift, (end ? len + shift : shift), y - n];
   };
-  const pos = [], uv = [];
-  const tri = (a, b, c) => { for (const v of [a, b, c]) { pos.push(v[0], v[1], v[2]); uv.push(v[3], v[4]); } };
+  const pos = [], uv = [], nor = [], col = [];
+  const put = (v, n, c) => { pos.push(v[0], v[1], v[2]); uv.push(v[3], v[4]); nor.push(...n); col.push(c, c, c); };
   // winding depends on which way a->b runs relative to the inward normal
   const flip = ux * rail.n.z - uz * rail.n.x > 0;
-  const quad = (a, b, c, d) => { if (flip) { tri(a, c, b); tri(a, d, c); } else { tri(a, b, c); tri(a, c, d); } };
-  for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; quad(vert(0, k), vert(0, j), vert(1, j), vert(1, k)); }
-  quad(vert(0, 3), vert(0, 2), vert(0, 1), vert(0, 0));
-  quad(vert(1, 0), vert(1, 1), vert(1, 2), vert(1, 3));
+  const tri = (a, b, c) => { for (const v of flip ? [a, c, b] : [a, b, c]) put(...v); };
+  const wide = (p) => [rail.n.x * p[0], p[1], rail.n.z * p[0]];
+  for (let k = 0; k < prof.length; k++) {
+    const j = (k + 1) % prof.length, n0 = wide(ends[k][0]), n1 = wide(ends[k][1]);
+    const a = [vert(0, k), n0, shade[k]], b = [vert(0, j), n1, shade[j]], c = [vert(1, j), n1, shade[j]], d = [vert(1, k), n0, shade[k]];
+    tri(a, b, c); tri(a, c, d);
+  }
+  // the facings: flat, dull and darker than the nose, darkest deep under it
+  for (const end of [0, 1]) {
+    const s = end ? 1 : -1, t = slope(end ? rail.b : rail.a);
+    const fx = s * ux + rail.n.x * s * s * t, fz = s * uz + rail.n.z * s * s * t, l = Math.hypot(fx, fz);
+    const n = [fx / l, 0, fz / l];
+    const v = (k) => [vert(end, k), n, 0.34 + 0.36 * prof[k][1] / TOP];
+    for (let k = 1; k < prof.length - 1; k++) { if (end) tri(v(0), v(k), v(k + 1)); else tri(v(0), v(k + 1), v(k)); }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
 
@@ -593,7 +631,7 @@ function buildCue(style, segments, envMap, fine = true) {
 /** One non-indexed geometry out of several; keeps the attributes they all have. The parts are consumed. */
 function joined(parts) {
   const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g)), out = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'uv']) {
+  for (const name of ['position', 'normal', 'uv', 'color']) {
     if (!flat.every((g) => g.attributes[name])) continue;
     const size = flat[0].attributes[name].itemSize, all = new Float32Array(flat.reduce((n, g) => n + g.attributes[name].count, 0) * size);
     let o = 0;
@@ -1048,13 +1086,8 @@ function buildRoom(scene, opts, maxAniso) {
 // ---------------------------------------------------------------- air: lamp halos, far bokeh, haze, the pendant's cone, dust
 function buildAtmosphere(scene, opts) {
   const rnd = prng(91);
-  const pos = [], corner = [], size = [], col = [], kind = [], idx = [];
-  // kind 0 = out-of-focus disc, 1 = halo round a lamp, 2 = haze
-  const sprite = (x, y, z, s, hex, a, k) => {
-    const o = pos.length / 3, c = lin(hex).multiplyScalar(a);
-    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x, y, z); corner.push(u, v); size.push(s); col.push(c.r, c.g, c.b); kind.push(k); }
-    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  };
+  const list = [];   // kind 0 = out-of-focus disc, 1 = halo round a lamp, 2 = haze
+  const sprite = (x, y, z, s, hex, a, k) => list.push([x, y, z, s, hex, a, k]);
   // colours here are what reaches the screen, so the discs add softly on top of the dark
   const tones = ['#ffb254', '#ffb254', '#ffd49a', '#ff8a34', '#e8c070', '#66b0a4'];
   for (const [az, spread, n] of [[-34, 16, 16], [16, 14, 10], [44, 20, 16], [128, 22, 14], [178, 26, 16], [-78, 24, 14], [-160, 12, 8]]) {
@@ -1067,13 +1100,7 @@ function buildAtmosphere(scene, opts) {
   for (const [az, rad] of FLOOR_LAMPS) { const q = polar(az, rad - 0.05); sprite(q.x, 0.52, q.z, 0.75, '#ffa850', 0.33, 1); }
   { const q = polar(TABLE2[0], TABLE2[1] - 0.1); sprite(q.x, 0.9, q.z, 0.85, '#ffd49a', 0.24, 1); }
   for (let a = 0; a < 360; a += 36) { const q = polar(a + rnd() * 20, 5.1); sprite(q.x, 0.15 + rnd() * 0.7, q.z, 1.7 + rnd(), a % 72 ? '#8a5a34' : '#3c5a6c', 0.085, 2); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('corner', new THREE.Float32BufferAttribute(corner, 2));
-  g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1));
-  g.setIndex(idx);
+  const g = spriteGeometry(list);
   const u = { uBokeh: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 1 }, uCone: { value: 0.1 }, uDust: { value: 1 }, uTime: { value: 0 }, uScale: { value: 1000 } };
   const additive = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...o });
   const sprites = new THREE.Mesh(g, additive({
@@ -1135,7 +1162,28 @@ function buildAtmosphere(scene, opts) {
   }));
   dust.renderOrder = 10; dust.frustumCulled = false;
   scene.add(sprites, cone, dust);
-  return { u, sprites, cone, dust };
+  /** halos of another room, each { x, y, z, size, color, strength }: they replace the lamps, haze and discs of this one. */
+  const setHalos = (halos) => {
+    sprites.geometry.dispose();
+    sprites.geometry = spriteGeometry(halos.map((h) => [h.x, h.y, h.z, h.size ?? 0.5, h.color ?? '#ffb45e', h.strength ?? 0.35, 1]));
+  };
+  return { u, sprites, cone, dust, setHalos };
+}
+function spriteGeometry(list) {
+  const pos = [], corner = [], size = [], col = [], kind = [], idx = [];
+  for (const [x, y, z, s, hex, a, k] of list) {
+    const o = pos.length / 3, c = new THREE.Color(hex).multiplyScalar(a);
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x, y, z); corner.push(u, v); size.push(s); col.push(c.r, c.g, c.b); kind.push(k); }
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('corner', new THREE.Float32BufferAttribute(corner, 2));
+  g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1));
+  g.setIndex(idx);
+  return g;
 }
 
 // ---------------------------------------------------------------- grade, bloom, lens
@@ -1295,7 +1343,7 @@ export function createScene(container, opts = {}) {
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = lampEnvironment();
-  const envTex = pmrem.fromScene(envScene, 0, 0.1, 30).texture;
+  let envRT = pmrem.fromScene(envScene, 0, 0.1, 30), envTex = envRT.texture;   // both replaced by setRoom
   disposeObject(envScene);
   pmrem.dispose();
   scene.environment = envTex;
@@ -1320,9 +1368,9 @@ export function createScene(container, opts = {}) {
   spot.shadow.radius = 3;
   scene.add(spot, spot.target);
 
-  const room = buildRoom(scene, opts, maxAniso);
-  room.updateMatrixWorld(true);   // it never moves: its matrices are made once
-  room.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; });
+  const still = (g) => { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; }); };   // it never moves: its matrices are made once
+  let room = buildRoom(scene, opts, maxAniso);
+  still(room);
   const air = buildAtmosphere(scene, opts);
   if (!opts.compact) {   // a low, cool edge light from behind separates the dark table from the dark room
     const rim = new THREE.DirectionalLight(0x8496b4, 0.22);
@@ -1357,7 +1405,7 @@ export function createScene(container, opts = {}) {
 
   const weave = clothTexture();
   weave.wrapS = weave.wrapT = THREE.RepeatWrapping; weave.repeat.set(5, 5); weave.anisotropy = maxAniso;   // UVs are metres: one tile per 20 cm
-  // colours and the rail's texture come from setTableStyle
+  // colours and the rail's grain come from setTableStyle
   // The cloth fills most of the screen and has no gloss to speak of: phones get the plain matt material, which looks the same
   // and leaves out the reflections, the dearest part of every pixel.
   const matt = (o) => (opts.compact ? new THREE.MeshLambertMaterial({ map: weave }) : new THREE.MeshStandardMaterial({ map: weave, metalness: 0, envMapIntensity: 0.35, ...o }));
@@ -1365,27 +1413,39 @@ export function createScene(container, opts = {}) {
   // picture: much the same for every cloth colour). Without it the cloth is cold and far too saturated.
   const SHEEN = new THREE.Color(0.030, 0.026, 0.020);
   const addSheen = (c, k) => c.setRGB(c.r + SHEEN.r * k, c.g + SHEEN.g * k, c.b + SHEEN.b * k);
-  const clothMat = matt({ roughness: 0.96 });
-  const cushionMat = matt({ roughness: 0.92 });   // emissive: the undercut faces no light and reads as a black stripe
-  const woodMat = opts.compact
-    ? new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMap: envTex, envMapIntensity: 0.7 })
-    : new THREE.MeshPhysicalMaterial({ roughness: 0.55, metalness: 0, specularIntensity: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, envMap: envTex, envMapIntensity: 0.7 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x0d0b0a, roughness: 0.6, metalness: 0, envMap: envTex, envMapIntensity: 0.35 });
-  const holeMat = new THREE.MeshStandardMaterial({ color: 0x0a0706, roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0 });
+  const FUZZ = 0.75;   // how much paler the cloth turns at a glancing angle
+  const clothMat = clothShader(matt({ roughness: 0.96 }), { bump: true, sheen: FUZZ });
+  // emissive: the undercut faces no light and reads as a black stripe; vertex colours shade it and the facings
+  const cushionMat = clothShader(matt({ roughness: 0.92 }), { sheen: FUZZ * 0.6 });
+  cushionMat.vertexColors = true;
+  const grain = { brushed: brushedTexture(), wood: woodTex('#808080', '#101010', '#f0f0f0', { srgb: false }) };
+  for (const t of Object.values(grain)) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; }
+  const railU = railUniforms();
+  const woodMat = railShader(opts.compact
+    ? new THREE.MeshStandardMaterial({ map: grain.brushed, roughness: 0.45, metalness: 0, envMap: envTex, envMapIntensity: 0.7 })
+    : new THREE.MeshPhysicalMaterial({ map: grain.brushed, roughness: 0.55, metalness: 0, specularIntensity: 0.3, clearcoat: 0.24, clearcoatRoughness: 0.22, envMap: envTex, envMapIntensity: 0.7 }), railU);
+  // leather grain and its relief: flat until the scan is in
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x0d0b0a, map: flatTexture(214, 214, 214, true), normalMap: flatTexture(128, 128, 255), roughness: 0.52, metalness: 0, envMap: envTex, envMapIntensity: 0.45 });
+  const stitchMat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, envMap: envTex, envMapIntensity: 0.2 });
+  // the leather liner going down into the dark: lit by nothing, its depth is in the vertex colours
+  const holeMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const voidMat = new THREE.MeshBasicMaterial({ color: 0x010101 });
+  // the cloth rolling over the edge of a pocket: a soft dark rim instead of a cut
+  const lipMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
   const sightMat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.25, envMap: envTex, envMapIntensity: 1 });
   // the ornament lies in the surface of the wood: no depth of its own, a little duller than the sights
   const inlayMat = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.35, envMap: envTex, envMapIntensity: 0.8, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const envMats = [woodMat, leatherMat, stitchMat, sightMat, inlayMat];   // everything that holds envTex itself
   const inlayMaps = new Map();
-  const railMaps = new Map();       // kept: going through the collection comes back to the same few
   let tableStyleId = null;
   // weak machines: matt stand-ins for the materials that fill the screen, with the same colours and textures
-  const plain = new Map([clothMat, cushionMat, woodMat].filter((m) => !m.isMeshLambertMaterial).map((m) => [m, new THREE.MeshLambertMaterial()]));
+  const plain = new Map([clothMat, cushionMat, woodMat].filter((m) => !m.isMeshLambertMaterial).map((m) => [m, new THREE.MeshLambertMaterial({ map: m.map, vertexColors: m.vertexColors })]));
+  for (const [full, lite] of plain) { if (full === woodMat) railShader(lite, railU); else clothShader(lite); }
   let economy = false;
+  const seen = tableSeen();          // what the balls reflect of the table
   function dressTable() {
     for (const [full, lite] of plain) {
-      if (!!lite.map !== !!full.map) lite.needsUpdate = true;
       lite.map = full.map; lite.color.copy(full.color); lite.emissive.copy(full.emissive);
       if (full === clothMat) lite.emissive.add(SHEEN); else if (full === cushionMat) addSheen(lite.emissive, 0.75);
     }
@@ -1402,24 +1462,33 @@ export function createScene(container, opts = {}) {
     cushionMat.emissive.set(st.cushion).multiplyScalar(0.12);
     if (opts.compact) addSheen(cushionMat.emissive, 0.75);
     hemi.groundColor.set(st.cloth).lerp(new THREE.Color(0x6a6a6a), 0.25);
-    const { wood, paint, rough, metal } = st.rail;
-    if (wood && !railMaps.has(st.id)) {
-      const t = woodTex(...wood);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
-      railMaps.set(st.id, t);
-    }
-    const map = wood ? railMaps.get(st.id) : null;
-    if (!!map !== !!woodMat.map) woodMat.needsUpdate = true;
-    woodMat.map = map;
-    woodMat.color.set(paint || 0xffffff);
-    woodMat.roughness = opts.compact ? rough * 0.82 : rough;
-    woodMat.metalness = metal;
+    dressRail(st);
     sightMat.color.set(st.sight);
     if (!inlayMaps.has(st.inlay)) { const t = inlayTex(st.inlay); t.anisotropy = maxAniso; inlayMaps.set(st.inlay, t); }
     inlayMat.alphaMap = inlayMaps.get(st.inlay);
     inlayMat.color.set(st.sight);
-    leatherMat.color.set(st.leather);
+    leatherMat.color.set(st.leather).multiplyScalar(1.5);
+    stitchMat.color.set(st.leather).lerp(new THREE.Color('#a8947a'), 0.22);
+    holeMat.color.set(st.leather).multiplyScalar(0.7).addScalar(0.004);
+    seen.btCloth.value.set(st.cloth).multiplyScalar(0.78);
+    seen.btCushion.value.set(st.cushion).multiplyScalar(0.78);
+    seen.btRail.value.set(st.rail.wood ? st.rail.wood[0] : st.rail.paint);
     dressTable();
+  }
+  const veneers = {};                // the scanned grain, once it is in
+  function dressRail(st) {
+    const { wood, paint, rough, metal } = st.rail, steely = metal > 0.5;
+    woodMat.map = wood ? veneers[VENEER[st.id]] || grain.wood : grain.brushed;
+    if (wood) setRailColours(railU, ...wood, 0.35);
+    else {
+      const shade = (k) => `#${new THREE.Color(paint).multiplyScalar(k).getHexString()}`;
+      setRailColours(railU, paint, metal ? shade(0.72) : paint, metal ? shade(1.3) : paint, metal ? 0.3 : 0.12);
+    }
+    // brushed metal mirrors the lamp at the grazing angle of the near rail: kept broad and quiet, or it is a white slab
+    woodMat.roughness = steely ? 0.58 : opts.compact ? rough * 0.82 : rough * 0.9;
+    woodMat.metalness = metal;
+    woodMat.envMapIntensity = steely ? 0.42 : wood ? 0.6 : 0.5;
+    if (!opts.compact) { woodMat.clearcoat = steely ? 0.06 : 0.24; woodMat.clearcoatRoughness = wood ? 0.22 : 0.28; }
   }
   setTableStyle();
 
@@ -1452,7 +1521,10 @@ export function createScene(container, opts = {}) {
 
   // pockets: leather-lined hole with a collar on the outer side
   if (TABLE.pockets.length) for (const p of POCKETS) {
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r * 0.86, 0.16, 40, 1, true), holeMat);
+    const wallG = new THREE.CylinderGeometry(p.r, p.r * 0.86, 0.16, 40, 8, true), P = wallG.attributes.position, shade = [];
+    for (let i = 0; i < P.count; i++) { const k = Math.max(0, 1 - (0.08 - P.getY(i)) / 0.075) ** 1.6; shade.push(k, k, k); }
+    wallG.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+    const wall = new THREE.Mesh(wallG, holeMat);
     wall.position.set(p.x, -0.0805, p.z);
     const bottom = new THREE.Mesh(new THREE.CircleGeometry(p.r, 32), voidMat);
     bottom.rotation.x = -Math.PI / 2; bottom.position.set(p.x, -0.16, p.z);
@@ -1460,7 +1532,38 @@ export function createScene(container, opts = {}) {
     const [a0, a1] = outsideArc(p, p.co);
     const collar = new THREE.Mesh(flatShape([...arcPts(p, p.co + 0.004, a0, a1, 32), ...arcPts(p, p.ci, a1, a0, 32)], -0.03, WOOD_TOP + 0.031, 0.005), leatherMat);
     collar.castShadow = collar.receiveShadow = true;
-    table.add(collar);
+    // the inner face of the collar, above the cloth: leather that loses the light as it goes down
+    const faceG = new THREE.CylinderGeometry(p.ci - 0.0003, p.ci - 0.0003, WOOD_TOP + 0.004, 32, 6, true, Math.PI / 2 - Math.max(a0, a1), Math.abs(a1 - a0)), F = faceG.attributes.position, lit = [];
+    for (let i = 0; i < F.count; i++) { const k = 0.25 + 2.2 * Math.max(0, F.getY(i) / (WOOD_TOP + 0.004) + 0.5) ** 2; lit.push(k, k, k); }
+    faceG.setAttribute('color', new THREE.Float32BufferAttribute(lit, 3));
+    const face = new THREE.Mesh(faceG, holeMat);
+    face.position.set(p.x, (WOOD_TOP - 0.004) / 2, p.z);
+    table.add(face);
+    // a rolled piping along the mouth and a row of stitches behind it
+    const piping = new THREE.Mesh(new THREE.TorusGeometry(p.ci + 0.0032, 0.0026, 8, 40, Math.abs(a1 - a0)).rotateX(Math.PI / 2).rotateY(-Math.min(a0, a1)), leatherMat);
+    piping.position.set(p.x, WOOD_TOP + 0.0004, p.z);
+    piping.receiveShadow = true;
+    const row = ribbonGeometry(arcPts(p, p.ci + 0.0105, a0, a1, 48), 0.0015, WOOD_TOP + 0.0016, 0.0052, 0.0034);
+    row.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: row.attributes.position.count * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    table.add(collar, piping, new THREE.Mesh(row, stitchMat));
+    // the dark rim on the cloth: only the corner mouths are bitten out of it (the cloth runs unbroken past the side pockets)
+    if (!p.corner) continue;
+    const [b0, b1] = outsideArc(p, p.r), span = 2 * Math.PI - Math.abs(b1 - b0), from = Math.max(b0, b1), N = 28;
+    const pos = [], rgba = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const a = from + span * (i / N), fade = Math.min(1, Math.min(i, N - i) / 4);
+      for (const [r, al] of [[p.r - 0.0005, 0.75], [p.r + 0.005, 0.32], [p.r + 0.016, 0]]) {
+        pos.push(p.x + Math.cos(a) * r, 0.0005, p.z + Math.sin(a) * r); rgba.push(0, 0, 0, al * fade);
+      }
+      if (i) for (let k = 0; k < 2; k++) { const o = (i - 1) * 3 + k; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4); }
+    }
+    const lipG = new THREE.BufferGeometry();
+    lipG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    lipG.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
+    lipG.setIndex(idx);
+    const lipRim = new THREE.Mesh(lipG, lipMat);
+    lipRim.renderOrder = 2;
+    table.add(lipRim);
   }
 
   // cushions following TABLE.rails (nose at cushionHeight), each with the soft shade it casts on the bed
@@ -1570,6 +1673,9 @@ export function createScene(container, opts = {}) {
       : new THREE.MeshPhysicalMaterial({
         roughness: 0.3, metalness: 0, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.035, envMap: envTex, envMapIntensity: 1,
       });
+    // mirrored table, neighbours and the cloth's bounced light (materials.js); the weakest phones do without
+    if (!opts.weak) ballShader(mat, opts.compact ? 4 : 6, ballUniforms(opts.compact ? 4 : 6), seen);
+    envMats.push(mat);
     ballMats.push(mat);
     const m = new THREE.Mesh(ballGeo, mat);
     m.receiveShadow = true;
@@ -1594,6 +1700,7 @@ export function createScene(container, opts = {}) {
   }
 
   const dressed = [];                // what each material shows: 'set|kind'
+  let seenDirty = true;              // the balls' picture of each other needs making again
   let set = null, cueSwapped = false;
   function dressBalls() {
     const plain = TABLE.kind === 'carom', key = `${set.id}|${plain}`;
@@ -1601,6 +1708,9 @@ export function createScene(container, opts = {}) {
       const mat = ballMats[id];
       if (dressed[id] === key) continue;
       dressed[id] = key;
+      const own = plain ? caromColor(id, set) : set.colors[id > 8 ? id - 8 : id], stripe = !plain && id >= 9;
+      mat.userData.paint = { color: new THREE.Color(own), edge: stripe ? 0.72 : 2 };   // stripe: body beyond that height of the ball's axis
+      seenDirty = true;
       const first = !mat.map;
       mat.map?.dispose();
       mat.map = ballTexture(id, opts.weak ? 512 : opts.compact ? 1024 : 2048, set, plain);
@@ -1624,21 +1734,26 @@ export function createScene(container, opts = {}) {
     setSwapped(cueSwapped);
     const [a, b] = ballMeshes, was = a.material;
     a.material = ballMats[cueSwapped ? 1 : 0]; b.material = ballMats[cueSwapped ? 0 : 1];
+    seenDirty = true;
     if (was !== a.material) { const q = a.quaternion.clone(); a.quaternion.copy(b.quaternion); b.quaternion.copy(q); }
   }
   setBallSet();
 
   // contact shadows: a soft dark blob right under every ball (ambient-occlusion look) so the ball visibly sits ON the cloth.
   // Cloth top is exactly y=0 and ball centres are at y=R; the blob lives at y=0.0006 (polygonOffset keeps it from z-fighting).
+  // the profile is the share of the room's light a ball keeps from the cloth around its contact point: (1 + (d/R)^2)^-1.5
   const blobTex = canvasTex(128, 128, (g, w, h) => {
-    const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.25, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.3)');
-    gr.addColorStop(0.75, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = Math.hypot((x + 0.5) / w * 2 - 1, (y + 0.5) / h * 2 - 1), q = d * 2, i = (y * w + x) * 4;   // q: distance in ball radii
+      const fade = 1 - Math.min(1, Math.max(0, (d - 0.6) / 0.4));
+      img.data[i + 3] = 255 * Math.min(1, Math.pow(1 + q * q, -1.5) + 0.22 * Math.max(0, 1 - q / 0.5)) * fade * fade * (3 - 2 * fade);
+    }
+    g.putImageData(img, 0, 0);
   }, false);
-  const blobGeo = new THREE.PlaneGeometry(R * 2.6, R * 2.6).rotateX(-Math.PI / 2); blobGeo.userData.shared = true;
+  const blobGeo = new THREE.PlaneGeometry(R * 4, R * 4).rotateX(-Math.PI / 2); blobGeo.userData.shared = true;
   const blobMesh = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({
-    map: blobTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false,
+    map: blobTex, color: 0x000000, transparent: true, opacity: 0.78, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }), NBALLS);
   blobMesh.renderOrder = 1; blobMesh.frustumCulled = false; root.add(blobMesh);
@@ -1687,6 +1802,50 @@ export function createScene(container, opts = {}) {
       if (id != null && ballMeshes[id]) ballMeshes[id].add(rimShell);
     }
     hlBallPos = id == null ? null : pos;
+  }
+
+  // Each ball gets the few others near enough to show in it or to shade it. Done only when something moved or changed.
+  const nearby = [], _up = new THREE.Vector3();
+  let seenSig = NaN;
+  function seeBalls() {
+    if (opts.weak) return;
+    let sig = 0;
+    for (let i = 0; i < NBALLS; i++) {
+      const m = ballMeshes[i];
+      if (!m.visible) continue;
+      const p = m.position, q = m.quaternion;
+      sig += (i + 1.37) * (p.x * 3.1 + p.y * 7.3 + p.z * 5.7 + q.x + q.y * 1.9 + q.z * 2.7 + m.scale.x);
+    }
+    if (sig === seenSig && !seenDirty) return;
+    seenSig = sig; seenDirty = false;
+    seen.btBed.value.set(HL, HW, TABLE.cushionHeight, R);
+    // 1 on the table; fades as a ball drops into a pocket or flies off
+    const on = (m) => {
+      const p = m.position;
+      if (!m.visible || Math.abs(p.x) > HL + 0.04 || Math.abs(p.z) > HW + 0.04) return 0;
+      return Math.max(0, Math.min(1, 1 - (R - p.y) / 0.03, 1 - (p.y - R) / 0.25));
+    };
+    for (const m of ballMeshes) {
+      const u = m.material.userData.bt, k = economy ? 0 : on(m);
+      u.btSelf.value.set(m.position.x, m.position.y, m.position.z, k);
+      if (!k) continue;
+      nearby.length = 0;
+      for (const o of ballMeshes) {
+        if (o === m || !on(o)) continue;
+        const d = o.position.distanceToSquared(m.position);
+        if (d < 0.25) nearby.push([d, o]);
+      }
+      nearby.sort((a, b) => a[0] - b[0]);
+      const n = Math.min(nearby.length, u.btP.value.length);
+      u.btNum.value = n;
+      for (let i = 0; i < n; i++) {
+        const o = nearby[i][1], { color, edge } = o.material.userData.paint;
+        u.btP.value[i].set(o.position.x, o.position.y, o.position.z, R * o.scale.x);
+        u.btC.value[i].set(color.r, color.g, color.b, 1);
+        _up.set(0, 1, 0).applyQuaternion(o.quaternion);
+        u.btA.value[i].set(_up.x, _up.y, _up.z, edge);
+      }
+    }
   }
 
   const _axis = new THREE.Vector3(), _dq = new THREE.Quaternion();
@@ -2157,7 +2316,7 @@ export function createScene(container, opts = {}) {
   let builtR = R;
   function setTableKind() {
     measure();
-    const kept = new Set([clothMat, lineMat, cushionMat, woodMat, leatherMat, holeMat, voidMat, sightMat, inlayMat, ...plain.values()]);
+    const kept = new Set([clothMat, lineMat, cushionMat, woodMat, leatherMat, stitchMat, holeMat, voidMat, lipMat, sightMat, inlayMat, ...plain.values()]);
     table.traverse((o) => {
       o.geometry?.dispose();
       if (o.material && !kept.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); }
@@ -2175,6 +2334,7 @@ export function createScene(container, opts = {}) {
     swapCueBall(false);
     dressBalls();
     highlightPocket(null);
+    seenDirty = true;
     shadowDirty();
   }
   const placeRing = new THREE.Mesh(new THREE.RingGeometry(R * 1.1, R * 1.3, 32).rotateX(-Math.PI / 2),
@@ -2381,6 +2541,7 @@ export function createScene(container, opts = {}) {
     if (economy === !!on) return;
     economy = !!on;
     spot.castShadow = !economy;
+    seenDirty = true;
     dressTable(); shadowDirty();
   }
   function setMood(name) { if (MOODS[name]) moodName = name; }
@@ -2477,6 +2638,64 @@ export function createScene(container, opts = {}) {
     post.render(scene, camera, effects);
   }
 
+  // ---- the scans of assets/table. They are decoded off the frame and uploaded one by one while the menu stands still;
+  // every one takes the place of a procedural texture of the same kind, so no shader is made anew.
+  let fresh = 0;                     // frames still to be drawn because a picture changed
+  const pause = () => new Promise((r) => setTimeout(r, 40));
+  async function bring(name, options, use) {
+    const image = await loadPicture(name);
+    if (!image) return;
+    const t = picTexture(image, { anisotropy: maxAniso, ...options });
+    renderer.initTexture(t);
+    use(t);
+    for (const key of [...previews.keys()]) if (key.startsWith('table|')) previews.delete(key);
+    fresh = 3;
+    await pause();
+  }
+  async function loadScans() {
+    const small = opts.compact;
+    await bring(`cloth-${small ? 512 : 1024}.webp`, { repeat: 5 }, (t) => { clothMat.map.dispose(); clothMat.map = cushionMat.map = t; dressTable(); });
+    for (const kind of ['straight', 'flow', 'burl']) {
+      await bring(`wood-${kind}-${small ? 1024 : 2048}.webp`, {}, (t) => {
+        veneers[kind] = t;
+        if (VENEER[tableStyleId] === kind) { woodMat.map = t; dressTable(); }
+      });
+    }
+    const L = small ? 256 : 512;
+    await bring(`leather-${L}.webp`, { srgb: true, repeat: 7 }, (t) => { leatherMat.map.dispose(); leatherMat.map = t; });
+    await bring(`leather-nor-${L}.webp`, { repeat: 7 }, (t) => { leatherMat.normalMap.dispose(); leatherMat.normalMap = t; });
+  }
+  loadScans().catch((e) => console.warn('table textures', e));
+
+  /**
+   * A baked room instead of the built one. group: its meshes (takes the place of the procedural room, which is freed);
+   * env: equirectangular DataTexture of what it reflects; halos: [{ x, y, z, size, color, strength }] round its lamps.
+   * Any of them may be left out. May be called at any time.
+   */
+  function setRoom({ group, env, halos } = {}) {
+    if (group && group !== room) {
+      group.visible = room.visible;
+      scene.remove(room); disposeObject(room);
+      room = group; scene.add(room); still(room);
+    }
+    if (env) {
+      env.mapping = THREE.EquirectangularReflectionMapping;
+      env.needsUpdate = true;
+      const gen = new THREE.PMREMGenerator(renderer), next = gen.fromEquirectangular(env);
+      gen.dispose(); env.dispose();
+      const old = envRT;
+      envRT = next; envTex = next.texture;
+      scene.environment = envTex;
+      for (const m of [...envMats, ...(cueModel?.mats || [])]) m.envMap = envTex;
+      old.dispose();
+      previews.clear();
+    }
+    if (halos) air.setHalos(halos);
+    warmUp();
+    fresh = 3;
+    shadowDirty();
+  }
+
   /** Shaders and textures of everything that can appear at the table: made now, not when it first shows up in the middle of a stroke. */
   function warmUp() {
     renderer.compile(scene, camera);
@@ -2494,10 +2713,10 @@ export function createScene(container, opts = {}) {
   return {
     renderer, scene, camera, ballMeshes,
     setLampVisible(v) { lamp.visible = v; },
-    warmUp, setMood, setEffects, setEconomy, setFade, playRackIn, stopRackIn, pulsePocket, showHand, showGuard, gust, shock,
+    warmUp, setRoom, setMood, setEffects, setEconomy, setFade, playRackIn, stopRackIn, pulsePocket, showHand, showGuard, gust, shock,
     get rackInActive() { return !!rack; },
     /** Something drawn here is still running, although neither the balls nor the camera move. */
-    get busy() { return !!rack || effectsOn.length > 0 || pulses.some((q) => q.m.visible) || (cover.visible && coverK < 1) || fadeK > 0.002; },
+    get busy() { return fresh > 0 || !!rack || effectsOn.length > 0 || pulses.some((q) => q.m.visible) || (cover.visible && coverK < 1) || fadeK > 0.002; },
     resize, syncBalls, snapshot, applyFrame, resetBallState, flyOff, setCue, setCueStyle, renderCuePreview,
     setTableKind, setTableStyle, setBallSet, swapCueBall, renderLookPreview,
     guides, showMarkers, slideMarkers, highlightPocket, pocketMouth: (i) => ({ x: POCKETS[i].x, z: POCKETS[i].z }), setBallHighlight, setPlaceRing, update,
@@ -2506,8 +2725,10 @@ export function createScene(container, opts = {}) {
       if (shadowCastersMoved()) renderer.shadowMap.needsUpdate = true;
       if (renderer.shadowMap.needsUpdate && !economy) placeCasters();
       placeBlobs();
+      seeBalls();
       dressAir();
       draw();
+      if (fresh > 0) fresh--;
       removeRackOffsets();
     },
     getPixelRatio() { return renderer.getPixelRatio(); },
