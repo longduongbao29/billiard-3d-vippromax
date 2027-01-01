@@ -29,3 +29,51 @@ test('a release that is unfinished or points elsewhere is ignored', () => {
   assert.equal(readRelease(null, 'windows'), null);
   assert.ok(!isDownloadUrl(base.replace('longduongbao29', 'someone') + 'x.zip'));
 });
+
+// ---- the page's side (update.js) against a made-up desktop bridge
+import { createUpdates, updateText } from '../src/update.js';
+const page = (over = {}) => {
+  const calls = [];
+  const win = { open: (u) => calls.push(u), localStorage: { getItem: () => null, setItem: (k, v) => calls.push(`${k}=${v}`) },
+    appUpdate: { info: async () => ({ version: '2.9.3', can: true }), check: async () => ({ version: '2.10' }), download: async () => { calls.push('download'); }, apply: async () => { calls.push('apply'); }, on: () => () => {}, ...over } };
+  return { calls, u: createUpdates({ win }) };
+};
+
+test('a tap takes one step at a time: download, then install', async () => {
+  const { calls, u } = page();
+  await u.check();
+  assert.equal(updateText(u.get()), 'Có bản 2.10: tải về');
+  await u.act();
+  assert.equal(u.get().state, 'ready');
+  await u.act();
+  assert.deepEqual(calls, ['download', 'apply']);
+});
+
+test('a folder that cannot be written leads to the download page', async () => {
+  const { calls, u } = page({ info: async () => ({ version: '2.9.3', can: false }) });
+  await u.check(); await u.act();
+  assert.deepEqual(calls, ['https://github.com/longduongbao29/billiard-3d-vippromax/releases/latest']);
+});
+
+test('offline and failed downloads leave a way to try again', async () => {
+  const off = page({ check: async () => { throw new Error('net'); } }).u;
+  await off.check();
+  assert.equal(updateText(off.get()), ''); assert.ok(off.get().message); assert.equal(off.get().checking, false);
+  let fail = true;
+  const { u } = page({ download: async () => { if (fail) throw new Error('x'); } });
+  await u.check(); await u.act();
+  assert.equal(u.get().state, 'error');
+  fail = false; await u.act();
+  assert.equal(u.get().state, 'ready');
+});
+
+test('a download that keeps failing is not repeated for ever by itself', async () => {
+  let n = 0;
+  const { u } = page({ download: async () => { n++; throw new Error('x'); } });
+  for (let i = 0; i < 5; i++) await u.tick();
+  u.stop();
+  assert.equal(n, 2);
+  assert.equal(u.get().state, 'found');
+  await u.act();
+  assert.equal(n, 3);
+});

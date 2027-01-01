@@ -19,6 +19,7 @@ export const ICONS = {
   // custom (not Lucide): the overlap view - the cue ball in front hides part of the object ball behind it
   'balls-overlap': '<path d="M12 6.8A6 6 0 1 1 12 17.2" /><circle cx="9" cy="12" r="6" /><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />',
   'graduation-cap': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />',
+  'download': '<path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />',
   'menu': '<path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" />',
   'eye': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" />',
   'person-standing': '<path d="M12 8v6" /><path d="m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21" /><path d="M5 6s3.5 2 7 2 7-2 7-2" /><circle cx="12" cy="4" r="1" fill="currentColor" />',

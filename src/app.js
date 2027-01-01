@@ -15,6 +15,7 @@ import { initTutorial } from './tutorial.js';
 import { createGuideCat } from './guide-cat.js';
 import { createAcademy } from './academy.js';
 import { createMenu } from './menu.js';
+import { createUpdates } from './update.js';
 import { createMatch, matchStats } from './match.js';
 import { createLink } from './link.js';
 import { createOnline } from './online.js';
@@ -1514,7 +1515,10 @@ function openOnline() {
   online.open();
 }
 
+// a download must not disturb a match: only while the menu is open
+const updates = createUpdates({ idle: () => menu.isOpen() && !match.isNet() });
 const menu = createMenu(appEl, {
+  updates,
   getName: () => stored('bt.name') || '',            // one name for every mode, also against another device
   setName: (s) => store('bt.name', s),
   openOnline,
@@ -1552,6 +1556,7 @@ readFirst((k) => window.bootStep?.(k * 0.85)).then(() => {
   try { scene.warmUp(); scene.render(); } catch (e) { console.warn('warm-up', e); }
   window.bootStep?.(1);
   window.bootDone?.();
+  updates.start();
   const idle = () => menu.covers() || (menu.isOpen() && !document.hidden);
   readLater([() => audio.warm()], idle).then(() => emotes.prepare(idle)).catch((e) => console.warn('memes', e));
 });

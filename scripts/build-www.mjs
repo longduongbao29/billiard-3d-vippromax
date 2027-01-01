@@ -20,9 +20,10 @@ for (const d of ['controls', 'environments', 'utils', 'math', 'geometries', 'lin
 cpSync(join(root, t, 'LICENSE'), join(www, t, 'LICENSE'));
 
 // index.html: Capacitor serves from https://localhost; CSP 'self' still matches. Add capacitor.js? Not needed:
-// the native bridge is injected by Capacitor itself (window.Capacitor). Allow ws:/blob: for the bridge/dev.
+// the native bridge is injected by Capacitor itself (window.Capacitor). blob:/data: for the bridge, GitHub to ask for
+// a newer release (on the desktop the main process asks).
 let html = readFileSync(join(root, 'index.html'), 'utf8');
-html = html.replace(/connect-src 'self'/, "connect-src 'self' blob: data:");
+html = html.replace(/connect-src 'self'/, "connect-src 'self' blob: data: https://api.github.com");
 writeFileSync(join(www, 'index.html'), html);
 
 let size = 0, n = 0;

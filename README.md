@@ -34,6 +34,10 @@ Tải ở [trang Releases](https://github.com/longduongbao29/billiard-3d-vipprom
 | **Android** | Mở file `.apk`, cho phép cài từ nguồn này. |
 | **iPhone / iPad** (iOS 16.4 trở lên) | File `.ipa` chưa có chữ ký của Apple nên không bấm là cài được: dùng [Sideloadly](https://sideloadly.io) hoặc [AltStore](https://altstore.io) trên máy tính với Apple ID miễn phí của bạn. Với Apple ID miễn phí, 7 ngày phải ký lại một lần. |
 
+### Tự cập nhật
+
+Sau bản 2.9.3, khi có mạng app tự hỏi GitHub xem có bản mới không (không gửi gì về bạn). Windows tải ngầm rồi tự cài khi bạn đóng app; Android tải ngầm rồi hỏi bạn trước khi cài; iPhone chỉ báo và mở trang tải. Tắt ở **Cài đặt → Cập nhật**.
+
 ## Đấu với bạn bè
 
 1. Hai máy vào chung một Wi-Fi, hoặc một máy bật điểm phát sóng cho máy kia nối vào. Không cần internet.

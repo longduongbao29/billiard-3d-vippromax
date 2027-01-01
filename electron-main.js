@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain, net, shell } = require('electron');
 const path = require('path');
 const { attachPeerLink } = require('./electron-link');
 const { attachClips } = require('./electron-clips');
+const { attachUpdate } = require('./electron-update');
 
 const REPO = 'https://github.com/longduongbao29/billiard-3d-vippromax';
 
@@ -42,7 +43,7 @@ function createWindow() {
     win.on('leave-full-screen', refit);
   }
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === REPO) shell.openExternal(url); // the only page the app ever opens
+    if (url === REPO || url === `${REPO}/releases/latest`) shell.openExternal(url); // the only pages the app ever opens
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -54,6 +55,7 @@ function createWindow() {
 }
 
 attachClips(ipcMain, net);
+attachUpdate(ipcMain, { app, net, getWindow: () => BrowserWindow.getAllWindows()[0] });
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

@@ -27,5 +27,24 @@ contextBridge.exposeInMainWorld('peerLink', {
   },
 });
 
+// Self-update (docs/CONTRACT.md, Updates). The page only says 'now'; what is fetched and where it goes is decided in electron-update.js.
+async function update(method) {
+  const r = await ipcRenderer.invoke('update:call', method);
+  if (!r.ok) throw { code: r.code, message: r.message };
+  return r.value;
+}
+contextBridge.exposeInMainWorld('appUpdate', {
+  info: () => update('info'),
+  check: () => update('check'),
+  download: () => update('download'),
+  apply: () => update('apply'),
+  on(cb) {
+    if (typeof cb !== 'function') return () => {};
+    const listener = (_e, state) => cb(state);
+    ipcRenderer.on('update:event', listener);
+    return () => { ipcRenderer.removeListener('update:event', listener); };
+  },
+});
+
 // Bytes of one clip of the meme catalogue (electron-clips.js decides which addresses are allowed).
 contextBridge.exposeInMainWorld('memeClip', (url) => ipcRenderer.invoke('meme-clip', url));

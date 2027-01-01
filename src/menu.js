@@ -5,6 +5,7 @@ import { rangeRow } from './view-editor.js';
 import { createRack, TABLE } from './physics.js';
 import { poolColor as ballColor } from './looks.js';
 import { ACTIONS, codeOf, canBind } from './keys.js';
+import { updateText, updateWord } from './update.js';
 
 const PLAY_KEY = 'bt.play';
 const NAME_MAX = 14;
@@ -306,6 +307,23 @@ export function createMenu(host, api) {
     return card;
   }
 
+  /** paint() on every change for as long as the page holding the node is shown: one such node per page. */
+  let watched = [];
+  function watchUpdate(node, paint) { watched = watched.filter((w) => w.node.isConnected); watched.push({ node, paint }); paint(api.updates.get()); }
+  api.updates?.on((s) => { for (const w of watched) if (w.node.isConnected) w.paint(s); });
+  /** A newer version: says how far it is, a tap takes the next step. Hidden when there is none. */
+  function updateTag(cls) {
+    const words = h('span');
+    const b = h('button', { type: 'button', class: `${cls} mn-update`, onclick: () => api.updates.act() }, icon('download', cls === 'mn-item' ? 20 : 18), words);
+    watchUpdate(b, (s) => {
+      const text = updateText(s);
+      words.textContent = cls === 'mn-corner' ? updateWord(s) : text;
+      b.hidden = !text; b.disabled = s.state === 'downloading'; b.title = s.message || text;
+      b.setAttribute('aria-label', text);
+    });
+    return b;
+  }
+
   const i0Name = () => (api.getName?.() || '').slice(0, NAME_MAX);
   /** The player's name on the first screen: a tap edits it on the spot. */
   function nameTag() {
@@ -344,6 +362,7 @@ export function createMenu(host, api) {
       h('img', { class: 'mn-logo', src: './assets/logo-full.svg', alt: 'Billiard 3D VipProMax', draggable: 'false' }),
       h('div', { class: 'mn-corners' },
         nameTag(),
+        api.updates && updateTag('mn-corner'),
         corner('lightbulb', 'Mẹo', () => show('tips')),
         corner('book-open', 'Luật', () => show('rules')),
         corner('settings', 'Cài đặt', () => show('settings'))));
@@ -362,6 +381,7 @@ export function createMenu(host, api) {
           icon('circle-play', 24), h('span', null, 'Chơi ngay')),
         h('nav', { class: 'mn-nav' },
           resume && item('rotate-ccw', `Tiếp tục: ${resume.label}`, () => api.resume()),
+          api.updates && updateTag('mn-item'),
           api.openOnline && item('wifi', 'Đấu 2 máy', () => api.openOnline()),
           item('graduation-cap', 'Học viện', () => (api.openAcademy ? api.openAcademy() : show('train'))),
           item('cue', 'Bộ sưu tập', () => show('cues')),
@@ -569,10 +589,28 @@ export function createMenu(host, api) {
   function about() {
     return [h('div', { class: 'st-give' },
       h('b', null, 'Miễn phí 100%, mã nguồn mở'),
-      h('p', null, 'Không bán gì, không quảng cáo, không cần tài khoản, không cần mạng. Có bản cho Windows, Android và iPhone; toàn bộ mã nguồn nằm trên GitHub.'),
+      h('p', null, 'Không bán gì, không quảng cáo, không cần tài khoản, chơi không cần mạng. Có bản cho Windows, Android và iPhone; toàn bộ mã nguồn nằm trên GitHub.'),
       h('p', null, 'Thấy hay thì cho xin 1 sao trên GitHub.'),
       h('button', { type: 'button', class: 'st-copy', onclick: () => window.open(REPO, '_blank') }, 'Mở GitHub'),
       h('small', { class: 'num' }, REPO.replace('https://', '')))];
+  }
+
+  // ---------------------------------------------------------------- new versions
+  function updates() {
+    const U = api.updates, note = h('small', { 'aria-live': 'polite' }), title = h('b');
+    const act = h('button', { type: 'button', class: 'st-copy', onclick: () => (updateText(U.get()) ? U.act() : U.check()) });
+    const row = h('div', { class: 'st-give' }, title, note, act);
+    watchUpdate(row, (s) => {
+      title.textContent = s.current ? `Phiên bản ${s.current}` : 'Phiên bản';
+      act.textContent = updateText(s) || (s.checking ? 'Đang kiểm tra…' : 'Kiểm tra bản mới');
+      act.disabled = s.checking || s.state === 'downloading';
+      note.textContent = s.message || (s.state === 'ready' && s.restarts ? 'Không cần bấm: bản mới tự được cài khi bạn đóng app.' : '');
+      note.hidden = !note.textContent;
+    });
+    const auto = h('button', { type: 'button', class: 'st-row', role: 'switch', 'aria-checked': String(U.isAuto()),
+      onclick: () => { U.setAuto(!U.isAuto()); auto.setAttribute('aria-checked', String(U.isAuto())); } },
+    h('span', { class: 'st-words' }, h('b', null, 'Tự tải bản mới'), h('small', null, U.get().restarts ? 'Tải ngầm khi ở menu, cài khi đóng app' : 'Tải ngầm khi ở menu, máy sẽ hỏi trước khi cài')), h('i', { class: 'st-knob', 'aria-hidden': 'true' }));
+    return [row, U.get().can && auto];
   }
 
   // ---------------------------------------------------------------- settings
@@ -627,8 +665,9 @@ export function createMenu(host, api) {
         h('dl', { class: 'st-guide' }, guide.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
         !isTouch() && api.keys && shortcuts(api.keys),
       ]],
+      api.updates && ['update', 'download', 'Cập nhật', updates],
       ['about', 'heart', 'Mã nguồn mở', about],
-    ];
+    ].filter(Boolean);
     const pane = h('div', { class: 'st-pane', role: 'tabpanel' });
     const tabs = TOPICS.map(([id, ic, name]) => h('button', { type: 'button', role: 'tab', class: 'st-tab', 'data-id': id, onclick: () => open(id) }, icon(ic, 20), h('span', null, name)));
     const open = (id) => {

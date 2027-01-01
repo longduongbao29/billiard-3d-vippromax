@@ -457,6 +457,10 @@ The page sees `window.appUpdate = { info(), check(), download(), apply(), on(cb)
 
 `electron-update-apply.js` is the helper that runs after the app has exited (the unpacked new exe with `ELECTRON_RUN_AS_NODE=1`).
 
+The helper copies the new files to `.update/put` first and then only renames, with a journal, so an interruption can be undone; what the player keeps beside the game stays.
+
+**What a release needs** for the apps to take it: tag `vX.Y[.Z]` above the last one, not a draft or pre-release, files ending in `-Windows.zip` (one top folder `Billiard3D-VipProMax-win32-x64`), `-Android.apk` and `-iOS.ipa`; `version` in package.json equal to the tag, a higher `versionCode`, and the APK signed with the same key (`~/.android/debug.keystore` of the release machine: without it no installed Android app can be updated any more, so keep a copy).
+
 **Android** - Capacitor plugin `AppUpdate`: `download({url, size, sha256, version})`, `install()`, event `progress {share}`. The system asks the player before installing.
 
 **iPhone** - only tells that a version exists and opens the releases page: an unsigned .ipa cannot be installed by an app.

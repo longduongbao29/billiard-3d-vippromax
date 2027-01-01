@@ -39,6 +39,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Self-update (AppUpdatePlugin): open the system installer for the downloaded APK; the player still confirms. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Two-device play (PeerLinkPlugin). Wi-Fi: find rooms by broadcast. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
