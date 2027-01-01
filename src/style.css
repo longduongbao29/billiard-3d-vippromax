@@ -123,6 +123,19 @@ button { font: inherit; color: inherit; }
   #tb-right > .round { margin-left: 2px; }
 }
 
+/* a phone in a match: the score board has the top left corner, so the cameras sit beside ☰ */
+.compact .match-on #topbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px; }
+.compact .match-on #tb-cam { justify-self: end; gap: 2px; }
+/* a smaller PC window: the board needs the room the camera's name would take */
+@container stage (max-width: 1279px) {
+  :root:not(.compact) .match-on .btn.hud-btn.cam-btn.active, :root:not(.compact) .match-on .btn.hud-btn.cam-btn.active:hover:not(:disabled) { width: 44px; }
+  :root:not(.compact) .match-on .cam-btn.active .lbl { display: none; }
+}
+@container stage (max-width: 699px) {
+  .compact .match-on .btn.hud-btn.cam-btn.active, .compact .match-on .btn.hud-btn.cam-btn.active:hover:not(:disabled) { width: 44px; }
+  .compact .match-on .cam-btn.active .lbl { display: none; }
+}
+
 /* ---------- popovers ---------- */
 .pop { position: absolute; top: var(--hud-top); z-index: 35; background: rgba(13, 16, 20, .94); border: 1px solid var(--hair);
   border-radius: 18px; padding: 14px; box-shadow: var(--lift); max-width: calc(100% - 16px); max-height: calc(100% - var(--hud-top) - 8px); overflow: auto; scrollbar-width: thin; }

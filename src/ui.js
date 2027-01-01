@@ -665,8 +665,10 @@ export function createUI(stage, hd) {
     const match = stage.querySelector('#match-bar');
     let top = bar.offsetHeight ? bar.offsetTop + bar.offsetHeight : 0;
     if (match && match.offsetHeight) {
-      top = match.offsetTop + match.offsetHeight;
-      stage.style.setProperty('--hud-y', Math.round(top + 6) + 'px');   // status pill and toast move below the score bar
+      // the score board stands in the corner, right of the buttons there; it pushes the table down only where it hangs below the top bar
+      if (tbLeft.offsetWidth) stage.style.setProperty('--board-x', bar.offsetLeft + tbLeft.offsetLeft + tbLeft.offsetWidth + 10 + 'px');
+      top = Math.max(top, match.offsetTop + match.offsetHeight);
+      stage.style.setProperty('--hud-y', Math.round(bar.offsetTop + bar.offsetHeight + 6) + 'px');   // status pill, toast, foul notice
     } else stage.style.removeProperty('--hud-y');
     // the captions of the academy take a strip along the bottom, their pictures one along the left
     const cine = appEl.classList.contains('academy-cine') && aside.offsetHeight ? aside.getBoundingClientRect() : null, s0 = stage.getBoundingClientRect();

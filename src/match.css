@@ -1,31 +1,26 @@
 /* Match bar, foul notice, pocket calling and result dialog (src/match.js). Tokens come from style.css. */
 
-#match-bar { position: absolute; top: var(--hud-top, 62px); left: 50%; transform: translateX(-50%); z-index: 9;
-  width: min(640px, calc(100% - 16px)); height: 48px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
+/* the score board of a broadcast, in the corner: two rows, the player at the table on a warm plate, the message folding out below */
+#match-bar { position: absolute; top: calc(8px + var(--titlebar-h, 0px)); left: var(--board-x, 126px); z-index: 9; width: max-content; min-width: 170px; max-width: clamp(190px, calc(50cqw - 318px), 300px);
   color: var(--ink); font-size: 13px; line-height: 1.2; animation: mb-drop .6s cubic-bezier(.2, .8, .2, 1) backwards; }
-/* television graphics: a slanted dark band, the player at the table on a warm plate */
-#match-bar::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px; background: linear-gradient(90deg, rgba(20, 23, 27, .94), rgba(8, 9, 11, .8) 36%, rgba(8, 9, 11, .8) 64%, rgba(20, 23, 27, .94)); box-shadow: 0 10px 26px rgba(0, 0, 0, .45); }
-.mb-light { position: absolute; left: 0; bottom: 0; z-index: -1; width: 34.8%; height: 100%; pointer-events: none; transform: skewX(-14deg); border-radius: 3px;
-  background: linear-gradient(90deg, #7c2417, #5b1912 60%, rgba(91, 25, 18, 0)); transition: transform .7s cubic-bezier(.3, 1, .4, 1); }
-.mb-light::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 3px 0 0 3px; background: #f2c65a; }
-#match-bar[data-turn="1"] .mb-light { transform: translateX(187.4%) skewX(-14deg) scaleX(-1); }
-@keyframes mb-drop { from { opacity: 0; transform: translateX(-50%) translateY(-22px); } }
-#match-bar [hidden] { display: none !important; }
+.mb-board { position: relative; z-index: 0; display: flex; flex-direction: column; }
+.mb-board::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px;
+  background: linear-gradient(90deg, rgba(22, 25, 30, .95), rgba(8, 9, 11, .86)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset -1px 0 0 rgba(233, 185, 73, .55), 0 8px 20px rgba(0, 0, 0, .45); }
+.mb-light { position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 50%; pointer-events: none; border-radius: 3px; transform: translate(3px, 0) skewX(-14deg);
+  background: linear-gradient(90deg, #8a2a1a, #601b13 60%, rgba(91, 25, 18, .25)); transition: transform .6s cubic-bezier(.3, 1, .4, 1); }
+.mb-light::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px 0 0 3px; background: #f2c65a; }
+#match-bar[data-turn="1"] .mb-light { transform: translate(-3px, 100%) skewX(-14deg); }
+@keyframes mb-drop { from { opacity: 0; transform: translateX(-28px); } }
 
-.mb-side { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 0 22px; color: var(--dim); transition: color .35s ease; }
-.mb-side.p1 { align-items: flex-end; grid-column: 3; grid-row: 1; }
+.mb-side { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 11px 0 7px; color: var(--dim); white-space: nowrap; transition: color .35s ease; }
 .mb-side.on { color: #fff; }
-.mb-name, .mb-sub { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; white-space: nowrap; }
-.p1 .mb-name, .p1 .mb-sub { flex-direction: row-reverse; }
-.mb-sub { height: 16px; }
-.mb-who { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.mb-name { display: flex; flex: 1 1 auto; align-items: center; gap: 3px; min-width: 0; }
+.mb-sub { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 5px; }
+.mb-who { overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.45; }
 .mb-side.on .mb-who { font-weight: 700; }
-/* the turn is marked by an arrow and a word, not only by colour */
-.mb-name .ic, .mb-turn { display: none; color: var(--accent); }
-.p1 .mb-name .ic { transform: scaleX(-1); }
-.mb-side.on .mb-name .ic { display: block; }
-.mb-side.on .mb-turn { display: inline; font-size: 11px; }
-#match-bar.over .mb-turn { display: none; }
+/* the turn is marked by an arrow and a heavier name, not only by colour */
+.mb-name .ic { flex: none; visibility: hidden; color: var(--accent); }
+.mb-side.on .mb-name .ic { visibility: visible; }
 .mb-note, .mb-fouls { font-size: 11px; color: var(--dim); }
 .mb-fouls { display: inline-flex; align-items: center; gap: 3px; color: #ff7468; font-variant-numeric: tabular-nums; }
 .mb-fouls b { font-size: 12px; line-height: 1; }
@@ -37,20 +32,36 @@
 .mb-ball.num { width: 19px; height: 19px; display: grid; place-items: center; }
 .mb-ball.num b { width: 13px; height: 13px; border-radius: 50%; background: #f6f3ea; color: #111; font-size: 10px; font-weight: 800; line-height: 13px; letter-spacing: -.04em; text-align: center; }
 
-.mb-mid { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0;
-  padding: 0 6px; text-align: center; }
-.mb-text { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.mb-line { position: absolute; top: calc(100% + 1px); left: -5px; right: 5px; z-index: 0; padding: 3px 10px 4px 11px; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+.mb-line::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px; background: rgba(8, 9, 11, .84); box-shadow: inset 3px 0 0 rgba(242, 198, 90, .7), 0 6px 14px rgba(0, 0, 0, .4); }
+#match-bar.quiet .mb-line, #stage:has(> .mb-foul.show) .mb-line { opacity: 0; transform: translateY(-6px); }   /* the foul notice says it already */
+.mb-msg { font-size: 11.5px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mb-msg.fresh { animation: mb-msg .4s cubic-bezier(.2, .8, .2, 1); }
 @keyframes mb-msg { from { opacity: 0; transform: translateY(7px); } }
-.mb-msg { font-size: 11.5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* with a worded button under it there is room for one line of message only */
-/* moving the cue ball: a brass-rimmed disc beside the message, grown to a 40px target */
-.mb-icon { position: relative; flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #ffe6ac; touch-action: manipulation;
-  background: radial-gradient(circle at 50% 30%, rgba(233, 185, 73, .24), rgba(8, 9, 11, .7) 75%); border: 1px solid rgba(233, 185, 73, .75); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); transition: transform .14s ease, filter .14s ease; }
-.mb-icon::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+/* moving the cue ball, changing the pocket: brass-rimmed discs at the top of the shoot column */
+.mb-icon { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #ffe6ac; cursor: pointer; touch-action: manipulation;
+  background: radial-gradient(circle at 50% 30%, rgba(233, 185, 73, .3), rgba(8, 9, 11, .82) 75%); border: 1px solid rgba(233, 185, 73, .8); box-shadow: 0 3px 10px rgba(0, 0, 0, .55); transition: transform .14s ease, filter .14s ease; }
+.mb-icon[hidden] { display: none; }
 .mb-icon:hover { filter: brightness(1.2); }
 .mb-icon:active { transform: scale(.94); }
 .mb-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* a PC window between the two sizes: smaller balls; narrower still, the corner belongs to the home button and the board hangs below it */
+@container stage (max-width: 1279px) {
+  :root:not(.compact) #match-bar { font-size: 12px; max-width: clamp(190px, calc(50cqw - 260px), 300px); }
+  :root:not(.compact) #match-bar .mb-side { gap: 6px; }
+  :root:not(.compact) #match-bar .mb-ball.num { width: 12px; height: 12px; }
+  :root:not(.compact) #match-bar .mb-ball.num b { width: 9px; height: 9px; font-size: 7.5px; line-height: 9px; }
+  :root:not(.compact) #match-bar .mb-balls { gap: 1px; }
+}
+/* the hint pill is centred and wide: here it goes under the message line, not across its end */
+@container stage (max-width: 1199px) {
+  :root:not(.compact) #stage:has(> #match-bar) #hud { top: calc(var(--hud-y, var(--hud-top)) + 24px); }
+}
+@container stage (max-width: 1099px) {
+  :root:not(.compact) #match-bar { top: calc(64px + var(--titlebar-h, 0px)); left: 14px; max-width: 280px; }
+  :root:not(.compact) #app.match-on #emote-btn { top: calc(156px + var(--titlebar-h, 0px)); }
+}
 
 /* a foul: one television caption under the score bar. It plays once and takes no touch; under the pocket rings (13) */
 .mb-foul { position: absolute; left: 0; right: 0; top: calc(var(--hud-y, var(--hud-top)) + 4px); z-index: 12; width: max-content; max-width: min(560px, calc(100% - 24px));
@@ -127,29 +138,41 @@
 .mb-secondary { background: var(--glass); color: var(--ink); border: 1px solid var(--line-2); }
 .mb-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.compact #match-bar { height: 40px; font-size: 12px; }
-.compact .mb-side { gap: 1px; padding: 0 15px; }
-.compact .mb-sub { height: 14px; }
-.compact .mb-ball { width: 12px; height: 12px; }
-.compact .mb-ball.num { width: 18px; height: 18px; }
-.compact .mb-ball.num b { width: 12px; height: 12px; font-size: 9.5px; line-height: 12px; }
-.compact .mb-turn { display: none !important; }
+/* phone: hard up in the corner, beside the notch the stage already keeps clear of */
+.compact #match-bar { top: calc(6px + var(--titlebar-h, 0px)); left: 6px; min-width: 150px; max-width: 240px; font-size: 11px; }
+.compact .mb-side { gap: 6px; height: 21px; padding: 0 9px 0 5px; }
+.compact .mb-sub { gap: 4px; }
+.compact .mb-balls { gap: 1px; }
+.compact .mb-ball { width: 11px; height: 11px; }
+.compact .mb-ball.num { width: 12px; height: 12px; }
+.compact .mb-ball.num b { width: 9px; height: 9px; font-size: 7.5px; line-height: 9px; }
+.compact .mb-note, .compact .mb-fouls, .compact .mb-energy, .compact .mb-cards { font-size: 10px; }
+.compact .mb-fouls b { font-size: 11px; }
+.compact .mb-cards i { width: 8px; height: 11px; }
+.compact .mb-points { font-size: 14px; }
 .compact .mb-msg { font-size: 10.5px; line-height: 1.15; }
-.compact .mb-mid { gap: 7px; padding: 0 2px; }
-.compact .mb-icon { width: 28px; height: 28px; padding: 0; }
-.compact .mb-icon::before { inset: -7px; }
+/* the cat button moves under the board, and up again once the message has folded */
+.compact #app.match-on #emote-btn { top: calc(80px + var(--titlebar-h, 0px)); left: 6px; width: 40px; height: 40px; transition: transform .16s ease, translate .3s ease, color .2s ease, opacity .25s ease; }
+.compact #app.match-on #stage:has(> #match-bar.quiet) #emote-btn { translate: 0 -28px; }
+.compact #app.match-on .em-show.left { top: calc(var(--hud-top) + 22px); }
+.compact #app.match-on #power-slider { height: clamp(140px, 45vh, 230px); }
+/* the hint and the foul notice keep to the room between the board and the shoot column */
+.compact #stage:has(> #match-bar) #hud { left: 252px; right: 112px; transform: none; margin: 0 auto; width: max-content; max-width: calc(100% - 364px); white-space: normal; text-align: center; line-height: 1.3; border-radius: 14px; }
+.compact .mb-foul { left: 252px; right: 112px; max-width: calc(100% - 364px); }
+.compact #shoot-cluster > .mb-icon { width: 42px; height: 42px; }
+/* too low for one more floor in the column: beside the angle read-out instead */
+@media (max-height: 369px) { .compact #shoot-cluster > .mb-icon { position: absolute; right: 100%; top: 0; } }
 .compact .mb-foul { min-height: 46px; }
 .compact .mb-foul-tag { padding: 4px 15px; }
 .compact .mb-foul-tag b { font-size: 18px; }
 .compact .mb-foul-text { gap: 1px; padding: 5px 20px 5px 13px; }
 .compact .mb-foul-text b { font-size: 13.5px; }
 .compact .mb-foul-text span { font-size: 11px; }
-/* 40px targets on touch screens: the button grows past its visual size */
 .compact .mb-result .mb-card { padding: 14px 18px; }
 .compact .mb-card p { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   #match-bar, .mb-msg.fresh, .mb-result, .mb-result::before, .mb-result::after, .mb-card > *, .mb-card h2 { animation: none; }
-  .mb-light { transition: none; }
+  .mb-light, .mb-line { transition: none; }
   .mb-foul.show, .mb-foul.show::before, .mb-foul.show > * { animation: none; }
   .mb-pocket::before { display: none; }
 }

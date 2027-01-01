@@ -150,7 +150,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   let active = false, paused = false, over = false;
   let opts = null, rules = null, rec = null, message = '', called = null, choosing = false;
   let againBtn = null;
-  let bar = null, sides = [], msgEl = null, moveBtn = null, pocketBtn = null, callBox = null, dialog = null;
+  let bar = null, sides = [], msgEl = null, foldTimer = 0, held = false, moveBtn = null, pocketBtn = null, callBox = null, dialog = null;
   let follow = 0;                     // animation frame that keeps the pocket buttons on their pockets
   let dock = null, hand = null;       // bottom centre: the cards and the skill bar
   let foulBox = null, foulTimer = 0;  // the notice under the score bar after a foul
@@ -195,28 +195,30 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     sides = [0, 1].map((i) => {
       const side = el('div', `mb-side p${i}`);
       const top = el('div', 'mb-name');
-      top.append(icon('chevron-right', 14), el('span', 'mb-who', name(i)), el('span', 'mb-turn', isLocal(i) ? 'đến lượt' : 'đang đánh'));
+      top.append(icon('chevron-right', 12), el('span', 'mb-who', name(i)));
       const sub = el('div', 'mb-sub');
       side.append(top, sub);
       return { side, sub };
     });
-    const mid = el('div', 'mb-mid');
+    const board = el('div', 'mb-board');
+    board.append(el('div', 'mb-light'), sides[0].side, sides[1].side);
+    const line = el('div', 'mb-line');
     msgEl = el('div', 'mb-msg');
     msgEl.setAttribute('aria-live', 'polite');
+    line.append(msgEl);
+    bar.append(board, line);
+    stage.append(bar);
+    // moving the cue ball and changing the pocket sit under the thumb, at the top of the shoot column, not in the score board
     moveBtn = button('mb-move mb-icon', undefined, letPlace);
-    moveBtn.append(icon('ball-move', 20));
+    moveBtn.append(icon('ball-move', 22));
     moveBtn.title = 'Di chuyển bi cái';
     moveBtn.setAttribute('aria-label', moveBtn.title);
     pocketBtn = button('mb-move mb-icon', undefined, () => { choosing = true; render(); });
-    pocketBtn.append(icon('pocket-change', 20));
+    pocketBtn.append(icon('pocket-change', 22));
     pocketBtn.title = 'Đổi lỗ cho bi 8';
     pocketBtn.setAttribute('aria-label', pocketBtn.title);
-    const words = el('div', 'mb-text');
-    words.append(msgEl);
-    mid.append(moveBtn, pocketBtn, words);
-
-    bar.append(el('div', 'mb-light'), sides[0].side, mid, sides[1].side);
-    stage.append(bar);
+    moveBtn.hidden = pocketBtn.hidden = true;
+    stage.querySelector('#shoot-cluster')?.prepend(moveBtn, pocketBtn);
     // the 8 is called on the table itself: a button over each pocket, in a layer that lets every other touch through
     callBox = el('div', 'mb-call');
     callBox.hidden = true;
@@ -276,6 +278,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     sides.forEach(({ side, sub }, i) => {
       const turn = over ? rules.winner === i : rules.turn === i;
       side.classList.toggle('on', turn);
+      side.setAttribute('aria-current', String(turn));
       const parts = [];
       if (rules.type === '3cushion') {
         const own = el('span', 'mb-ball');
@@ -312,13 +315,16 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     if (rec && rules.type === '3cushion' && !over) text = progress(rec.track);
     if (call && (called === null || choosing)) text = 'Chạm vào lỗ sẽ đưa bi 8 vào';
     else if (call) text = `Bi 8 vào ${pocketNameVi(called)}`;
-    if (msgEl.textContent !== text) {                 // replayed only for a new message, not on every render
+    const changed = msgEl.textContent !== text;
+    if (changed) {                                    // replayed only for a new message, not on every render
       msgEl.textContent = text;
       msgEl.classList.remove('fresh');
       void msgEl.offsetWidth;
       msgEl.classList.add('fresh');
     }
     msgEl.title = text;
+    // the line folds away once read, except while it is an instruction, a wait or a running count
+    fold(changed, call || !!(net?.stalled && !over) || !!(rec && rules.type === '3cushion' && !over));
     // the buttons leave the table once a pocket is chosen
     showCall(call && (called === null || choosing));
     pocketBtn.hidden = !(call && callBox.hidden);
@@ -330,6 +336,15 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     }
     // a pocket button may reach up to it, and the cue ball can be dragged anyway
     moveBtn.hidden = !callBox.hidden || !pocketBtn.hidden || !(humanTurn && cuePlacement(rules) && game.state !== 'rolling');
+  }
+
+  function fold(changed, hold) {
+    if (hold || changed || held) {
+      clearTimeout(foldTimer);
+      bar.classList.toggle('quiet', !msgEl.textContent);
+      if (!hold) foldTimer = setTimeout(() => bar?.classList.add('quiet'), 4000);
+    }
+    held = hold;
   }
 
   /** All six pockets are only in sight from above, so the camera is borrowed for as long as the buttons are up. */
@@ -761,6 +776,8 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     hideFoul();
     foulBox.remove(); foulBox = null;
     callBox.remove(); callBox = null;
+    clearTimeout(foldTimer); held = false;
+    moveBtn.remove(); pocketBtn.remove();
     bar.remove(); bar = null;
     dock.remove(); dock = null; hand = null;
     dialog?.remove(); dialog = null; againBtn = null;
