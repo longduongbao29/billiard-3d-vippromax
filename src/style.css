@@ -178,7 +178,10 @@ html:not(.touch) .pop { background: rgba(13, 16, 20, .78); -webkit-backdrop-filt
 #power-panel .next-hint { position: absolute; left: 0; bottom: calc(100% + 6px); padding: 4px 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); border-radius: 999px; }
 
 #shoot-cluster { right: calc(10px + var(--panel-cover, 0px)); width: 108px; gap: 6px; }
-#aim-readout { font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: .08em; color: #e6e8ea; text-shadow: 0 1px 5px #000; }
+/* it changes while aiming: a small layer of its own, so that the other controls are not painted again with it. The negative
+   margins keep its place in the column while leaving room for the shadow inside the box. */
+#aim-readout { flex: none; width: 72px; height: 28px; line-height: 28px; margin: -5px 0; text-align: center; white-space: nowrap; contain: strict; will-change: transform;
+  font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: .08em; color: #e6e8ea; text-shadow: 0 1px 5px #000; }
 #aim-readout:empty { display: none; }
 /* just the ball, lying in the light */
 #spin-btn { width: 60px; height: 60px; padding: 4px; border-radius: 50%; background: radial-gradient(closest-side at 50% 58%, rgba(0, 0, 0, .75) 62%, transparent); border: 0; cursor: pointer; transition: opacity var(--t), transform 160ms ease; }
@@ -297,7 +300,8 @@ html:not(.touch) .pop { background: rgba(13, 16, 20, .78); -webkit-backdrop-filt
 .compact #tb-left { display: none; }
 .compact .seg .btn { min-height: 40px; }
 .compact #tb-right .btn.has-pop { display: none; }
-.compact #power-panel { left: 8px; bottom: 0; width: 72px; }
+.compact #power-panel { left: 8px; bottom: 6px; width: 72px; }   /* lower, the dot under "Lực" leaves the screen */
+.compact #hud.faded { opacity: 0; transition: opacity 600ms ease; }
 .compact #power-slider { height: clamp(150px, 48vh, 230px); }
 .compact #shoot-cluster { right: calc(6px + var(--panel-cover, 0px)); bottom: 6px; }
 .compact #spin-btn { flex: none; }

@@ -530,7 +530,7 @@ export function createUI(stage, hd) {
   const cancelPickBtn = h('button', { class: 'btn', id: 'cancel-pick', type: 'button' }, icon('x', 18), h('span', { text: 'Hủy chọn' }));
   cancelPickBtn.addEventListener('click', () => { hd.cancelPick(); cancelPickBtn.blur(); });
   stage.append(hud, toastEl, cancelPickBtn);
-  let toastTimer = 0, hudText = '', aimText = '';
+  let toastTimer = 0, hudText = '', hudFade = 0, aimText = '', aimAt = 0;
 
   // ---------- help
   const card = h('div', { id: 'help-card' });
@@ -729,10 +729,19 @@ export function createUI(stage, hd) {
       stage.dataset.state = state;
       applyState();
     },
-    setHud(t) { if (t !== hudText) hud.textContent = hudText = t; },
+    setHud(t) {
+      if (t === hudText) return;
+      hud.textContent = hudText = t;
+      // a phone has no room for a pill that stays: once read it leaves (style.css); the replay one says how to get out
+      clearTimeout(hudFade); hud.classList.remove('faded');
+      if (t && !t.startsWith('Đang xem lại')) hudFade = setTimeout(() => hud.classList.add('faded'), 4500);
+    },
     setAim(deg) {
       const t = deg.toFixed(1).replace('.', ',') + '°';
-      if (t !== aimText) aimOut.textContent = aimText = t;
+      // Called every drawn frame, so a value skipped here is written by a later call.
+      const now = performance.now();
+      if (t === aimText || now - aimAt < 80) return;
+      aimAt = now; aimOut.textContent = aimText = t;
     },
     getInsets,
     toast(text, ms = 2200) {

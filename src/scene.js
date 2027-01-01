@@ -666,7 +666,7 @@ function disposeObject(o) {
     if (n.geometry && !n.geometry.userData.shared) n.geometry.dispose();
     if (n.material) {
       const ms = Array.isArray(n.material) ? n.material : [n.material];
-      for (const m of ms) { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }
+      for (const m of ms) if (!m.userData.shared) { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }
     }
   });
 }
@@ -1082,7 +1082,8 @@ function buildAtmosphere(scene, opts) {
       varying vec2 vC; varying vec3 vCol; varying float vK;
       void main(){ vC = corner; vK = kind; vec4 mv = modelViewMatrix*vec4(position,1.0); mv.xy += corner*aSize;
         float f = uFar * smoothstep(0.7, 2.6, -mv.z) * (kind > 1.5 ? uHaze : kind < 0.5 ? uBokeh : 1.0);
-        vCol = pow(color, vec3(1.0/2.2)) * f; gl_Position = projectionMatrix*mv; }`,
+        vCol = pow(color, vec3(1.0/2.2)) * f; gl_Position = projectionMatrix*mv;
+        if (kind < 0.5 && uBokeh < 0.005) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }`,   // discs that are off cost no pixels
     fragmentShader: `varying vec2 vC; varying vec3 vCol; varying float vK;
       void main(){ float d = length(vC); if (d > 1.0) discard;
         // a disc with a slightly brighter rim, like a fast lens out of focus; halos and haze are plain soft falloffs
@@ -1199,8 +1200,23 @@ function createPost(renderer) {
   const combine = mat(uniforms, FRAG), combineFull = mat(uniforms, FRAG, { FULL: 1 });
   const fadeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
 
+  // for a picture without a post pass: the corners of the PC's 'play' look (as in FRAG below), a touch warm, multiplied onto it
+  const vigMat = new THREE.ShaderMaterial({
+    uniforms: { uAspect: uniforms.uAspect }, depthTest: false, depthWrite: false, toneMapped: false,
+    transparent: true, premultipliedAlpha: true, blending: THREE.MultiplyBlending,
+    vertexShader: 'uniform float uAspect; varying vec2 vQ; void main(){ vQ = position.xy*0.5*vec2(uAspect, 1.0)/max(uAspect*0.62, 1.0); gl_Position = vec4(position.xy,0.0,1.0); }',
+    fragmentShader: 'varying vec2 vQ; void main(){ gl_FragColor = vec4(vec3(1.0, 0.99, 0.97)*(1.0 - 0.24*smoothstep(0.36, 1.0, length(vQ))), 1.0); }',
+  });
+
   let main = null, level = -1, half = null, quarter = [], w = 0, h = 0;
   const size = new THREE.Vector2();
+  /** One triangle over the finished frame on screen. */
+  const over = (material) => {
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
+    pass(material, null);
+    renderer.autoClear = auto;
+  };
   const target = (tw, th, extra) => new THREE.WebGLRenderTarget(tw, th, { depthBuffer: false, ...extra });
   function dispose() {
     if (main) { main.depthTexture?.dispose(); main.dispose(); }
@@ -1249,13 +1265,8 @@ function createPost(renderer) {
       pass(lv >= 2 ? combineFull : combine, null);
     },
     // without a post pass the dip to black is one translucent triangle over the finished frame
-    fade(k) {
-      fadeMat.opacity = k;
-      const auto = renderer.autoClear;
-      renderer.autoClear = false;
-      pass(fadeMat, null);
-      renderer.autoClear = auto;
-    },
+    fade(k) { fadeMat.opacity = k; over(fadeMat); },
+    vignette(aspect) { uniforms.uAspect.value = aspect; over(vigMat); },
     release() { dispose(); level = -1; },
   };
 }
@@ -1310,6 +1321,8 @@ export function createScene(container, opts = {}) {
   scene.add(spot, spot.target);
 
   const room = buildRoom(scene, opts, maxAniso);
+  room.updateMatrixWorld(true);   // it never moves: its matrices are made once
+  room.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; });
   const air = buildAtmosphere(scene, opts);
   if (!opts.compact) {   // a low, cool edge light from behind separates the dark table from the dark room
     const rim = new THREE.DirectionalLight(0x8496b4, 0.22);
@@ -1348,6 +1361,10 @@ export function createScene(container, opts = {}) {
   // The cloth fills most of the screen and has no gloss to speak of: phones get the plain matt material, which looks the same
   // and leaves out the reflections, the dearest part of every pixel.
   const matt = (o) => (opts.compact ? new THREE.MeshLambertMaterial({ map: weave }) : new THREE.MeshStandardMaterial({ map: weave, metalness: 0, envMapIntensity: 0.35, ...o }));
+  // What the lamp and the room give back from the fuller materials, for a plain matt one (linear light, measured against the PC
+  // picture: much the same for every cloth colour). Without it the cloth is cold and far too saturated.
+  const SHEEN = new THREE.Color(0.030, 0.026, 0.020);
+  const addSheen = (c, k) => c.setRGB(c.r + SHEEN.r * k, c.g + SHEEN.g * k, c.b + SHEEN.b * k);
   const clothMat = matt({ roughness: 0.96 });
   const cushionMat = matt({ roughness: 0.92 });   // emissive: the undercut faces no light and reads as a black stripe
   const woodMat = opts.compact
@@ -1370,6 +1387,7 @@ export function createScene(container, opts = {}) {
     for (const [full, lite] of plain) {
       if (!!lite.map !== !!full.map) lite.needsUpdate = true;
       lite.map = full.map; lite.color.copy(full.color); lite.emissive.copy(full.emissive);
+      if (full === clothMat) lite.emissive.add(SHEEN); else if (full === cushionMat) addSheen(lite.emissive, 0.75);
     }
     const back = new Map([...plain].map(([a, b]) => [b, a]));
     table.traverse((o) => { const m = (economy ? plain : back).get(o.material); if (m) o.material = m; });
@@ -1379,9 +1397,10 @@ export function createScene(container, opts = {}) {
     if (st.id === tableStyleId) return;
     tableStyleId = st.id;
     clothMat.color.set(st.cloth);
-    if (opts.compact) clothMat.emissive.set(0x080706);   // the faint sheen the reflections would have added
+    if (opts.compact) clothMat.emissive.copy(SHEEN);
     cushionMat.color.set(st.cushion);
     cushionMat.emissive.set(st.cushion).multiplyScalar(0.12);
+    if (opts.compact) addSheen(cushionMat.emissive, 0.75);
     hemi.groundColor.set(st.cloth).lerp(new THREE.Color(0x6a6a6a), 0.25);
     const { wood, paint, rough, metal } = st.rail;
     if (wood && !railMaps.has(st.id)) {
@@ -1965,9 +1984,18 @@ export function createScene(container, opts = {}) {
   ghostGroup.add(ghostBall);
 
   function clearGroup(g) { for (const c of [...g.children]) { g.remove(c); disposeObject(c); } }
+  // The lines are made anew on every frame of aiming: their materials are kept (disposeObject leaves `shared` ones), so that
+  // three does not look the shader up again each time.
+  const guideMats = new Map();
+  function guideMat(color, order, opts) {
+    const key = `${color}|${order}`;
+    let m = guideMats.get(key);
+    if (!m) { guideMats.set(key, m = new THREE.MeshBasicMaterial({ color, toneMapped: false, depthWrite: false, ...opts })); m.userData.shared = true; }
+    return m;
+  }
+  const LINE_OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   function lineMesh(pts, color, width, y, order, dash = 0, gap = 0) {
-    const m = new THREE.Mesh(ribbonGeometry(pts, width, y, dash, gap),
-      new THREE.MeshBasicMaterial({ color, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(ribbonGeometry(pts, width, y, dash, gap), guideMat(color, order, LINE_OFFSET));
     m.renderOrder = order;
     return m;
   }
@@ -1991,7 +2019,7 @@ export function createScene(container, opts = {}) {
       clearGroup(aimGroup);
       if (!pts) return;
       aimGroup.add(lineMesh(pts, '#ffe9a8', 0.0024, 0.0032, 4, 0.025, 0.016));
-      if (endPt) { const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false, depthWrite: false })); r.position.set(endPt.x, 0.0035, endPt.z); r.scale.setScalar(0.6); aimGroup.add(r); }
+      if (endPt) { const r = new THREE.Mesh(ringGeo, guideMat(0xffe9a8, 'end')); r.position.set(endPt.x, 0.0035, endPt.z); r.scale.setScalar(0.6); aimGroup.add(r); }
     },
   };
 
@@ -2342,7 +2370,8 @@ export function createScene(container, opts = {}) {
   // ---- mood and post effects
   const post = createPost(renderer);
   const MOODS = {   // vignette, grade, vignette centre (x), bloom, lens blur, haze, cone, dust
-    play: { vig: 0.24, grade: 0.55, centre: 0.5, bloom: 0.25, dof: 0, haze: 0.8, cone: 0.04, dust: 0.6, bokeh: 0.55 },
+    // no bokeh at the table: sharp-edged discs in front of the furniture read as spots on the lens
+    play: { vig: 0.24, grade: 0.55, centre: 0.5, bloom: 0.25, dof: 0, haze: 0.8, cone: 0.04, dust: 0.6, bokeh: 0 },
     menu: { vig: 0.52, grade: 1, centre: 0.62, bloom: 0.8, dof: 1, haze: 1.5, cone: 0.22, dust: 1, bokeh: 1 },
   };
   const mood = { ...MOODS.play };
@@ -2436,6 +2465,7 @@ export function createScene(container, opts = {}) {
   function draw() {
     if (!effects) {
       renderer.render(scene, camera);
+      if (opts.compact && !economy) post.vignette(camera.aspect);
       if (fadeK > 0.002) post.fade(fadeK);
       return;
     }

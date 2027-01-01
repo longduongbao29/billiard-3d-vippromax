@@ -55,14 +55,24 @@ const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* works, 
 const weakDevice = (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 3;
 let quality = QUALITY[stored('bt.quality')] ? stored('bt.quality') : weakDevice ? 'lite' : compactGfx ? 'sharp' : 'ultra';
 let autoFx = stored('bt.autofx') !== '0', showFps = stored('bt.fps') === '1';
+// A phone has 3 screen pixels to a CSS pixel, so 1.5x is visibly soft: these settings may go further there. QUALITY's own pr and
+// min stay where it starts and the lowest it may fall to, so that nobody starts slower than with them.
+const PHONE_PR = { sharp: 2, ultra: 2.5 };
+const maxPr = () => Math.min(window.devicePixelRatio || 1, (compactGfx && PHONE_PR[quality]) || QUALITY[quality].pr);
 let governor = null;
 /** fresh: forget what was given up before. It is forgotten anyway after a day: the phone may just have been hot. */
 function newGovernor(fresh = false) {
   let was = null;
   if (!fresh) try { was = JSON.parse(stored('bt.auto')); } catch { /* start in full */ }
   if (was?.q !== quality || !(Date.now() - was.t < 864e5)) was = null;
-  const min = compactGfx || quality !== 'ultra' ? QUALITY[quality].min : 0.5;   // on a PC 'ultra' draws more than the screen has
-  governor = autoFx ? new Governor({ max: 1, min, step: 0.1, ratio: was?.r, level: quality === 'lite' ? 1 : was?.l ? 1 : 0 }) : null;
+  let min = compactGfx || quality !== 'ultra' ? QUALITY[quality].min : 0.5;   // on a PC 'ultra' draws more than the screen has
+  let ratio = was?.r;
+  if (compactGfx) {                                 // the governor's ratios are shares of maxPr()
+    const base = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pr), top = maxPr();
+    min = base * min / top;
+    ratio = (was ? was.r * (was.c ?? base) : base) / top;   // c: the maxPr() it was remembered against
+  }
+  governor = autoFx ? new Governor({ max: 1, min, step: 0.1, ratio, level: was?.l ? 1 : 0, least: quality === 'lite' ? 1 : 0 }) : null;
 }
 newGovernor();
 // smoothing edges can cost as much as everything else on a weak GPU, and can only be chosen here, before the first frame
@@ -70,7 +80,7 @@ const scene = createScene(view, { compact: compactGfx, weak: weakDevice, antiali
 // 'ultra' supersamples on ordinary (dpr 1) desktop screens, where edges and ball numbers look rough otherwise. The pixel
 // budget keeps a 2K / 4K window from asking for more than an integrated GPU can fill.
 function renderRatio() {
-  let r = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pr);
+  let r = maxPr();
   if (quality === 'ultra' && !compactGfx) r = Math.max(r, Math.min(2, Math.sqrt(8.5e6 / Math.max(innerWidth * innerHeight, 1))));
   return r * (governor?.ratio ?? 1);
 }
@@ -146,8 +156,9 @@ let replay = null;               // {t, i, ei}
 const cueVis = { gap: 0.1, alpha: 1, hold: 0 };
 let charging = false, chargeT = 0, lastAimEmit = 0;
 
-// guide throttling
-let guideDirty = true, lastPredict = 0, guidesShown = false;
+// guides: the aim line follows every drawn frame; the predicted paths as often as this machine can afford them
+let guideDirty = true, guidesShown = false;
+let pathStale = false, lastPredict = 0, predictCost = 0;   // predictCost: ms, smoothed
 
 // ------------------------------------------------------------------ UI
 const keys = createKeys();
@@ -310,22 +321,28 @@ function updateGuides(now) {
     if (guidesShown) { scene.guides.setPaths(null); scene.guides.setGhost(null); scene.guides.setAimLine(null); guidesShown = false; }
     return;
   }
-  if (!guideDirty || now - lastPredict < 50) return;
-  guideDirty = false; lastPredict = now;
-  const c = cueBall();
-  if (!c || c.pocketed) { scene.guides.setPaths(null); scene.guides.setGhost(null); scene.guides.setAimLine(null); return; }
-  const level = sight ? 'full' : aidsOff ? 'off' : guide;
-  if (level === 'off') { scene.guides.setPaths(null); scene.guides.setGhost(null); }
-  else {
-    let res = null;
-    try { res = predictPath(balls, shotCopy(), sight ? { maxTime: 14, ...sightWith?.() } : undefined); } catch (err) { console.error('predictPath failed', err); }
-    scene.guides.setPaths(level === 'full' && res ? res.paths : null);
-    // no ghost in the overlap view: it would sit on top of the object ball and hide exactly what that view shows
-    scene.guides.setGhost(res && res.firstContact && rig.getMode() !== 'overlap' ? res.firstContact.cueAt : null);
+  if (guideDirty) {
+    guideDirty = false;
+    const c = cueBall();
+    if (!c || c.pocketed) { pathStale = false; scene.guides.setPaths(null); scene.guides.setGhost(null); scene.guides.setAimLine(null); return; }
+    const al = !sight && aimLineOn && !aidsOff ? computeAimLine() : null;
+    scene.guides.setAimLine(al ? al.pts : null, al ? al.end : null);
+    pathStale = true;
+    guidesShown = true;
   }
-  const al = !sight && aimLineOn && !aidsOff ? computeAimLine() : null;
-  scene.guides.setAimLine(al ? al.pts : null, al ? al.end : null);
-  guidesShown = true;
+  if (!pathStale) return;                           // stays set until the last position has been predicted
+  const level = sight ? 'full' : aidsOff ? 'off' : guide;
+  if (level === 'off') { pathStale = false; scene.guides.setPaths(null); scene.guides.setGhost(null); return; }
+  if (now - lastPredict < Math.min(50, 5 * predictCost)) return;
+  pathStale = false; lastPredict = now;
+  let res = null;
+  const t0 = performance.now();
+  try { res = predictPath(balls, shotCopy(), sight ? { maxTime: 14, ...sightWith?.() } : undefined); } catch (err) { console.error('predictPath failed', err); }
+  const cost = performance.now() - t0;
+  predictCost = predictCost ? predictCost + (cost - predictCost) * 0.25 : cost;
+  scene.guides.setPaths(level === 'full' && res ? res.paths : null);
+  // no ghost in the overlap view: it would sit on top of the object ball and hide exactly what that view shows
+  scene.guides.setGhost(res && res.firstContact && rig.getMode() !== 'overlap' ? res.firstContact.cueAt : null);
 }
 
 /** Distance along the aim line from the cue ball to the centre of the first ball it would hit straight on (null = none). */
@@ -1231,12 +1248,14 @@ function wantedFps(now) {
 /** A change costs a slow frame or two: it waits until no ball is rolling. */
 let adapt = false;
 function measure(ms, fps) {
-  if (governor.frame(ms, Math.max(pacer.due(Math.min(fps, 60)), 1000 / 61), fps === FULL)) adapt = true;
+  // while a change waits for the balls to stop, the frames still show the old picture: judged by them it would look useless
+  if (!adapt && governor.frame(ms, Math.max(pacer.due(Math.min(fps, 60)), 1000 / 61), fps === FULL)) adapt = true;
   if (!adapt || state === 'rolling' || state === 'replay') return;
   adapt = false;
   applyRenderRatio();
   applyEffects();
-  store('bt.auto', JSON.stringify({ q: quality, r: governor.ratio, l: governor.level, t: Date.now() }));
+  governor.applied();
+  store('bt.auto', JSON.stringify({ q: quality, r: governor.ratio, c: maxPr(), l: governor.level, t: Date.now() }));
 }
 const fpsEl = document.createElement('output');
 fpsEl.id = 'fps'; fpsEl.hidden = !showFps; stage.append(fpsEl);
@@ -1325,8 +1344,7 @@ function frame(now) {
   ui.setAim(((shot.angle * 180 / Math.PI) % 360 + 360) % 360);
   ui.setState(state, { canReplay: frames.length > 1, inHand: placingCueOnly });
   let hud = '';
-  if (state === 'rolling') hud = 'Bi đang lăn…';
-  else if (state === 'replay') hud = isTouchDevice ? 'Đang xem lại — chạm để dừng' : 'Đang xem lại — nhấn phím/chuột để dừng';
+  if (state === 'replay') hud = isTouchDevice ? 'Đang xem lại — chạm để dừng' : 'Đang xem lại — nhấn phím/chuột để dừng';
   else if (state === 'placing') hud = placingCueOnly
     ? `${kitchen ? 'Phá bi: đặt bi cái ở bất kỳ đâu sau vạch' : 'Bóng trong tay: kéo bi cái đến chỗ bạn muốn'}, hoặc ngắm và bắn luôn`
     : (isTouchDevice ? 'Sắp bi — kéo bi để di chuyển · bấm lại nút Sắp bi để thoát' : 'Sắp bi — kéo bi để di chuyển · Esc để thoát');

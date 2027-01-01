@@ -14,6 +14,11 @@
 // Each value is the inner markup of a 24x24 stroke icon; icon() wraps it in an <svg> using currentColor.
 
 export const ICONS = {
+  // custom: a pocket and the way round to another one
+  'pocket-change': '<circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none" /><path d="M20 12a8 8 0 0 0-14-5.3L4 8.5" /><path d="M4 4.5v4h4" /><path d="M4 12a8 8 0 0 0 14 5.3l2-1.8" /><path d="M20 19.5v-4h-4" />',
+  // custom: the cue ball and the four ways it can be dragged
+  'ball-move': '<circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none" /><path d="m9 5 3-3 3 3" /><path d="m9 19 3 3 3-3" /><path d="m5 9-3 3 3 3" /><path d="m19 9 3 3-3 3" />',
+  'triangle-alert': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />',
   // custom: a ball flying over another one
   'jump': '<circle cx="12" cy="18" r="3" /><circle cx="12" cy="5.5" r="3" fill="currentColor" stroke="none" /><path d="M2.5 20C3.5 13 5.5 8.5 7.6 7" /><path d="M16.4 7c2.1 1.5 4.1 6 5.1 13" stroke-dasharray="2 2.6" />',
   // custom (not Lucide): the overlap view - the cue ball in front hides part of the object ball behind it

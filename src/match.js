@@ -153,6 +153,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   let bar = null, sides = [], msgEl = null, moveBtn = null, pocketBtn = null, callBox = null, dialog = null;
   let follow = 0;                     // animation frame that keeps the pocket buttons on their pockets
   let dock = null, hand = null;       // bottom centre: the cards and the skill bar
+  let foulBox = null, foulTimer = 0;  // the notice under the score bar after a foul
   const skills = createSkills(game, { onChange: () => render() });
   let net = null;                     // {link, me, inbox, busy, ...} while the opponent is another device
   let run = 0;                        // bumps on every start / stop / new computer turn: stale async work bails out
@@ -202,9 +203,17 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     const mid = el('div', 'mb-mid');
     msgEl = el('div', 'mb-msg');
     msgEl.setAttribute('aria-live', 'polite');
-    moveBtn = button('mb-move', 'Di chuyển bi cái', letPlace);
-    pocketBtn = button('mb-move', 'Đổi lỗ', () => { choosing = true; render(); });
-    mid.append(msgEl, pocketBtn, moveBtn);
+    moveBtn = button('mb-move mb-icon', undefined, letPlace);
+    moveBtn.append(icon('ball-move', 20));
+    moveBtn.title = 'Di chuyển bi cái';
+    moveBtn.setAttribute('aria-label', moveBtn.title);
+    pocketBtn = button('mb-move mb-icon', undefined, () => { choosing = true; render(); });
+    pocketBtn.append(icon('pocket-change', 20));
+    pocketBtn.title = 'Đổi lỗ cho bi 8';
+    pocketBtn.setAttribute('aria-label', pocketBtn.title);
+    const words = el('div', 'mb-text');
+    words.append(msgEl);
+    mid.append(moveBtn, pocketBtn, words);
 
     bar.append(el('div', 'mb-light'), sides[0].side, mid, sides[1].side);
     stage.append(bar);
@@ -223,6 +232,9 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     if (rules.type === 'cards') { hand = el('div', 'fd-hand'); hand.setAttribute('role', 'group'); dock.append(hand); hand.addEventListener('pointerdown', (e) => e.stopPropagation()); }
     if (opts.skills) skills.start(dock, { name, isAI });
     stage.append(dock);
+    foulBox = el('div', 'mb-foul');
+    foulBox.setAttribute('role', 'status');
+    stage.append(foulBox);
     stage.parentElement.classList.add('match-on');   // hides the training panel tab: an exercise would replace the table
   }
 
@@ -244,6 +256,17 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
       return b;
     }));
   }
+
+  /** Fouls in the score bar: a sign and a number, out of how many where that many lose the game. */
+  function foulMark(n) {
+    const limit = foulLimit(), m = el('span', 'mb-fouls');
+    m.append(icon('triangle-alert', 13), el('b', '', limit ? `${n}/${limit}` : String(n)));
+    m.title = rules.type === '9ball' ? `${n} lỗi liên tiếp, đủ ${limit} là thua` : limit ? `${n} lỗi, quá ${limit} là thua` : `${n} lỗi liên tiếp`;
+    m.setAttribute('role', 'img');
+    m.setAttribute('aria-label', m.title);
+    return m;
+  }
+  const foulLimit = () => (rules.type === '9ball' ? 3 : rules.type === 'cards' ? MAX_CARD_FOULS : 0);
 
   function render() {
     if (!active || !bar) return;
@@ -278,7 +301,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
         next.append(el('span', 'mb-note', 'Bi tiếp'), ballIcon(legalTargets(rules)[0], true));
         parts.push(next);
       }
-      if (rules.fouls[i]) parts.push(el('span', 'mb-fouls', rules.type === '9ball' ? `Lỗi ${rules.fouls[i]}/3` : rules.type === 'cards' ? `Lỗi ${rules.fouls[i]}/${MAX_CARD_FOULS}` : `Lỗi ×${rules.fouls[i]}`));
+      if (rules.fouls[i]) parts.push(foulMark(rules.fouls[i]));
       if (skills.isOn()) { const e = el('span', 'mb-energy', `⚡${skills.energy(i)}`); e.title = 'Năng lượng kỹ năng'; parts.push(e); }
       sub.replaceChildren(...parts);
     });
@@ -372,6 +395,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   }
   /** The other device is gone: the match cannot go on. */
   function showLost(reason) {
+    hideFoul();
     dialog?.remove();
     dialog = el('div', 'mb-result');
     const card = el('div', 'mb-card'), who = name(1 - net.me);
@@ -396,6 +420,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   }
 
   function showResult() {
+    hideFoul();
     dialog = el('div', 'mb-result');
     const card = el('div', 'mb-card');
     card.setAttribute('role', 'dialog');
@@ -411,6 +436,36 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     stage.append(dialog);
     again.focus({ preventScroll: true });
   }
+
+  // ------------------------------------------------------------ the foul notice: once, under the score bar, and gone by itself
+  function showFoul(out, who) {
+    const tag = el('div', 'mb-foul-tag');
+    tag.append(icon('triangle-alert', 18), el('b', '', 'LỖI'));
+    const limit = foulLimit(), n = rules.fouls[who];
+    if (limit && n > 0) {                             // how close the one who fouled is to losing by it
+      const pips = el('span', 'mb-foul-count');
+      pips.setAttribute('role', 'img');
+      pips.setAttribute('aria-label', `Lỗi ${n}/${limit}`);
+      for (let i = 0; i < limit; i++) pips.append(el('i', i < n ? 'on' : ''));
+      tag.append(pips);
+    }
+    const next = [`${name(out.turn)} được đặt bi cái`];
+    if (out.spot.length) next.push(`Bi ${out.spot.join(', ')} được đặt lại`);
+    if (out.events.some((e) => e.type === 'cards' && e.drawn != null)) next.push('Bốc thêm 1 lá');
+    const words = el('div', 'mb-foul-text');
+    words.append(el('b', '', out.foul.text), el('span', '', next.join(' · ')));
+    hideFoul();
+    foulBox.replaceChildren(tag, words);
+    void foulBox.offsetWidth;                         // a second foul in a row plays again
+    foulBox.classList.add('show');
+    foulTimer = setTimeout(hideFoul, 3000);           // the length of the animation in match.css
+  }
+  function hideFoul() {
+    clearTimeout(foulTimer);
+    foulBox?.classList.remove('show');
+  }
+  /** An announcement takes the notice's place: toasts are hidden while it is up. */
+  function say(text, ms) { hideFoul(); game.toast(text, ms); }
 
   // ------------------------------------------------------------ flow
   function letPlace() { game.setBallInHand(true, { behindLine: cuePlacement(rules) === 'kitchen' }); }
@@ -446,6 +501,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   }
 
   function finish() {
+    hideFoul();
     over = true;
     skills.stop();
     run++;
@@ -460,6 +516,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
 
   const onShoot = (shot) => {
     if (!active || over) return;
+    hideFoul();
     if (net) {
       if (!isLocal()) return;                       // our animation of their stroke: they send the result
       net.link.send({ t: 'shoot', n: ++net.n, at: performance.now(), shot, balls: game.getTable(), called });
@@ -495,12 +552,14 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     if (!out.foul) skills.pots(before, out.events.find((e) => e.type === 'pot')?.ids.length || 0);
     if (spotBalls) for (const id of out.spot) spot(id);
     spotted?.();
-    message = out.message;
+    // the notice tells what the foul was; the score bar only what to do now
+    message = !out.foul || out.winner !== null ? out.message : isLocal(out.turn) ? 'Được đặt bi cái' : `${name(out.turn)} được đặt bi cái`;
     if (out.winner !== null) { finish(); return; }
     // a new shooter gets a neutral cue: never the previous player's (or the computer's) spin and speed
     if (out.turn !== before) game.setShot({ spinX: 0, spinY: 0, jump: 0, power: 1.25 });
     beginTurn();
-    if (out.foul || out.turn !== before) game.toast(`${message} ${out.foul ? `${name(out.turn)} được đặt bi cái.` : `Lượt của ${name(out.turn)}.`}`, 2600);
+    if (out.foul) showFoul(out, before);
+    else if (out.turn !== before) game.toast(`${message} Lượt của ${name(out.turn)}.`, 2600);
   }
 
   // ------------------------------------------------------------ player on another device
@@ -699,6 +758,8 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     stage.parentElement.classList.remove('match-on');
     skills.stop();
     game.highlightBall(null);
+    hideFoul();
+    foulBox.remove(); foulBox = null;
     callBox.remove(); callBox = null;
     bar.remove(); bar = null;
     dock.remove(); dock = null; hand = null;
@@ -724,8 +785,8 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     if (!alive() || Math.random() > MISCHIEF[opts.level]) return;
     if (skills.canUse(1, 'hand') && Math.random() < 0.7) {
       const best = bestShots(game.balls, { legalIds: legalTargets(rules, tableIds()), maxRefine: 0 }).find((s) => !s.blocked);
-      if (best && skills.use(1, 'hand', best.pocket)) game.toast(`${name(1)} che ${pocketNameVi(best.pocket)}!`, 2200);
-    } else if (skills.use(1, 'shake')) game.toast(`${name(1)} làm rung cơ của bạn!`, 2200);
+      if (best && skills.use(1, 'hand', best.pocket)) say(`${name(1)} che ${pocketNameVi(best.pocket)}!`, 2200);
+    } else if (skills.use(1, 'shake')) say(`${name(1)} làm rung cơ của bạn!`, 2200);
   }
   /** While the person's balls roll: a gust at a ball that is about to drop. */
   async function headwind(mine) {
@@ -741,7 +802,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
         const p = TABLE.pockets[nearestPocket(b.pos)], d = dist(p, b.pos);
         if (d > 0.55 || d < 0.12 || ((p.x - b.pos.x) * b.vel.x + (p.z - b.pos.z) * b.vel.z) / (d * v) < 0.9) continue;
         const s = Math.random() < 0.5 ? 1 : -1;
-        if (skills.wind(1, { x: b.pos.x, z: b.pos.z, dx: -b.vel.z / v * s, dz: b.vel.x / v * s })) game.toast(`${name(1)} thổi gió!`, 1400);
+        if (skills.wind(1, { x: b.pos.x, z: b.pos.z, dx: -b.vel.z / v * s, dz: b.vel.x / v * s })) say(`${name(1)} thổi gió!`, 1400);
         return;
       }
     }
@@ -780,8 +841,8 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
 
     if (skills.isOn()) {
       const want = MISCHIEF[opts.level];
-      if (rules.breaking) { if (Math.random() < 0.5 && skills.use(1, 'blast')) game.toast(`${name(1)} dùng Phá bi`, 1600); }
-      else if (plan.pocket !== undefined && plan.pocket !== getBlockedPocket() && Math.random() < want && skills.use(1, 'magnet', plan.pocket)) game.toast(`${name(1)} dùng Lỗ hút`, 1600);
+      if (rules.breaking) { if (Math.random() < 0.5 && skills.use(1, 'blast')) say(`${name(1)} dùng Phá bi`, 1600); }
+      else if (plan.pocket !== undefined && plan.pocket !== getBlockedPocket() && Math.random() < want && skills.use(1, 'magnet', plan.pocket)) say(`${name(1)} dùng Lỗ hút`, 1600);
     }
     const angle = plan.angle + gauss() * L.aim * (rules.breaking ? 0.5 : 1);
     const power = Math.min(8.5, Math.max(0.5, plan.power * (1 + gauss() * L.speed)));
