@@ -1,4 +1,4 @@
-/* Match bar, pocket picker and result dialog (src/match.js). Tokens come from style.css. */
+/* Match bar, pocket calling and result dialog (src/match.js). Tokens come from style.css. */
 
 #match-bar { position: absolute; top: var(--hud-top, 62px); left: 50%; transform: translateX(-50%); z-index: 9;
   width: min(640px, calc(100% - 16px)); height: 48px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
@@ -45,19 +45,25 @@
 /* with the button showing there is room for one line of message only */
 .mb-mid:has(.mb-move:not([hidden])) .mb-msg { -webkit-line-clamp: 1; }
 
-.mb-call { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 8px 8px; text-align: center;
-  background: var(--glass); border: 1px solid var(--hair); border-radius: var(--r-lg); box-shadow: var(--lift); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: mb-msg .4s cubic-bezier(.2, .8, .2, 1); }
-.mb-call-title { font-size: 12px; font-weight: 600; margin-bottom: 5px; white-space: nowrap; }
-.mb-table { position: relative; width: 168px; height: 92px; border-radius: var(--r-sm); background: #17663f; border: 3px solid #4a2c18; box-sizing: content-box; }
-.mb-pocket { position: absolute; width: 42px; height: 42px; padding: 0; background: none; border: 0; cursor: pointer; }
-.mb-pocket::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: #06090b; border: 2px solid var(--line-2); }
-.mb-pocket.on::after { inset: 8px; border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px #06090b; }
-.mb-pocket:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 50%; }
-.mb-pocket[data-pocket="0"], .mb-pocket[data-pocket="1"], .mb-pocket[data-pocket="2"] { top: 0; }
-.mb-pocket[data-pocket="3"], .mb-pocket[data-pocket="4"], .mb-pocket[data-pocket="5"] { bottom: 0; }
-.mb-pocket[data-pocket="0"], .mb-pocket[data-pocket="3"] { left: 0; }
-.mb-pocket[data-pocket="1"], .mb-pocket[data-pocket="4"] { left: 63px; }
-.mb-pocket[data-pocket="2"], .mb-pocket[data-pocket="5"] { right: 0; }
+/* calling the 8: a ring on each pocket of the real table. match.js moves them with the camera; only they take the pointer */
+.mb-call { position: absolute; inset: 0; z-index: 13; pointer-events: none; transition: opacity .25s ease; }
+.mb-pocket { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.mb-pocket::before, .mb-pocket::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; pointer-events: none; }
+.mb-pocket::before { border: 2px solid var(--accent); animation: mb-tap 1.4s ease-out infinite; }
+.mb-pocket::after { border: 3px solid var(--accent); background: rgba(6, 9, 11, .3); box-shadow: 0 0 0 2px rgba(0, 0, 0, .65), 0 4px 12px rgba(0, 0, 0, .5); transition: transform .14s ease; }
+@keyframes mb-tap { from { opacity: .9; } to { opacity: 0; transform: scale(1.5); } }
+.mb-pocket:hover::after { transform: scale(1.1); }
+.mb-pocket:active::after { transform: scale(.94); }
+.mb-pocket.on::after { background: var(--accent); box-shadow: inset 0 0 0 5px #06090b, 0 0 0 2px rgba(0, 0, 0, .65), 0 0 16px var(--accent); }
+/* a hand covers it: dimmed and still, but it may be called */
+.mb-pocket.blocked::before { display: none; }
+.mb-pocket.blocked::after { opacity: .45; border-style: dashed; }
+.mb-pocket:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* the hint under the score bar would lie across the upper pockets of a phone; it comes back once the pocket is called */
+#stage:has(> .mb-call:not([hidden])) #hud { visibility: hidden; }
+.hud-off .mb-call { opacity: 0; visibility: hidden; }
+/* while a skill asks for a pocket, the tap has to reach the table */
+#app:has(#cancel-pick.show) .mb-call { visibility: hidden; }
 
 .mb-result { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px;
   background: radial-gradient(80% 70% at 50% 50%, rgba(5, 7, 9, .78), rgba(5, 7, 9, .3)); animation: mb-fade .5s ease backwards; }
@@ -102,8 +108,9 @@
 .compact .mb-result .mb-card { padding: 14px 18px; }
 .compact .mb-card p { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
-  #match-bar, .mb-msg.fresh, .mb-call, .mb-result, .mb-result::before, .mb-result::after, .mb-card > *, .mb-card h2 { animation: none; }
+  #match-bar, .mb-msg.fresh, .mb-result, .mb-result::before, .mb-result::after, .mb-card > *, .mb-card h2 { animation: none; }
   .mb-light { transition: none; }
+  .mb-pocket::before { display: none; }
 }
 /* the pairing lobby stands alone: the menu's words must not show through it */
 #app.lobby-open > .mn-root { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }

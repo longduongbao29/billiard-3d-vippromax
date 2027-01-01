@@ -151,6 +151,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
   let opts = null, rules = null, rec = null, message = '', called = null, choosing = false;
   let againBtn = null;
   let bar = null, sides = [], msgEl = null, moveBtn = null, pocketBtn = null, callBox = null, dialog = null;
+  let follow = 0;                     // animation frame that keeps the pocket buttons on their pockets
   let dock = null, hand = null;       // bottom centre: the cards and the skill bar
   const skills = createSkills(game, { onChange: () => render() });
   let net = null;                     // {link, me, inbox, busy, ...} while the opponent is another device
@@ -205,18 +206,19 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     pocketBtn = button('mb-move', 'Đổi lỗ', () => { choosing = true; render(); });
     mid.append(msgEl, pocketBtn, moveBtn);
 
+    bar.append(el('div', 'mb-light'), sides[0].side, mid, sides[1].side);
+    stage.append(bar);
+    // the 8 is called on the table itself: a button over each pocket, in a layer that lets every other touch through
     callBox = el('div', 'mb-call');
-    const table = el('div', 'mb-table');
+    callBox.hidden = true;
     TABLE.pockets.forEach((_, i) => {
       const b = button('mb-pocket', undefined, () => callPocket(i));
       b.dataset.pocket = i;
       b.setAttribute('aria-label', pocketNameVi(i));
       b.title = pocketNameVi(i);
-      table.append(b);
+      callBox.append(b);
     });
-    callBox.append(el('div', 'mb-call-title', 'Chọn lỗ cho bi 8'), table);
-    bar.append(el('div', 'mb-light'), sides[0].side, mid, sides[1].side, callBox);
-    stage.append(bar);
+    stage.append(callBox);
     dock = el('div'); dock.id = 'fun-dock';
     if (rules.type === 'cards') { hand = el('div', 'fd-hand'); hand.setAttribute('role', 'group'); dock.append(hand); hand.addEventListener('pointerdown', (e) => e.stopPropagation()); }
     if (opts.skills) skills.start(dock, { name, isAI });
@@ -285,7 +287,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     const call = humanTurn && needsCall() && game.state !== 'rolling';
     let text = net?.stalled && !over ? `Đang chờ tín hiệu từ ${name(1 - net.me)}…` : message;
     if (rec && rules.type === '3cushion' && !over) text = progress(rec.track);
-    if (call && called === null) text = 'Chọn lỗ cho bi 8 trước khi đánh';
+    if (call && (called === null || choosing)) text = 'Chạm vào lỗ sẽ đưa bi 8 vào';
     else if (call) text = `Bi 8 vào ${pocketNameVi(called)}`;
     if (msgEl.textContent !== text) {                 // replayed only for a new message, not on every render
       msgEl.textContent = text;
@@ -294,15 +296,40 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
       msgEl.classList.add('fresh');
     }
     msgEl.title = text;
-    // the picker covers part of the table on a phone: it folds away once a pocket is chosen
-    callBox.hidden = !call || (called !== null && !choosing);
+    // the buttons leave the table once a pocket is chosen
+    showCall(call && (called === null || choosing));
     pocketBtn.hidden = !(call && callBox.hidden);
-    for (const b of callBox.querySelectorAll('.mb-pocket')) {
-      const on = Number(b.dataset.pocket) === called;
+    for (const b of callBox.children) {
+      const i = Number(b.dataset.pocket), on = i === called;
       b.classList.toggle('on', on);
+      b.classList.toggle('blocked', i === getBlockedPocket());
       b.setAttribute('aria-pressed', String(on));
     }
-    moveBtn.hidden = !pocketBtn.hidden || !(humanTurn && cuePlacement(rules) && game.state !== 'rolling');
+    // a pocket button may reach up to it, and the cue ball can be dragged anyway
+    moveBtn.hidden = !callBox.hidden || !pocketBtn.hidden || !(humanTurn && cuePlacement(rules) && game.state !== 'rolling');
+  }
+
+  /** All six pockets are only in sight from above, so the camera is borrowed for as long as the buttons are up. */
+  function showCall(on) {
+    if (callBox.hidden !== on) return;
+    callBox.hidden = !on;
+    game.holdTopView(on);
+    if (on) placeCall();
+    else cancelAnimationFrame(follow);
+  }
+  /** Every frame, as the camera may be moving. Styles are written only when a button has to move. */
+  function placeCall() {
+    follow = requestAnimationFrame(placeCall);
+    const w = stage.clientWidth, h = stage.clientHeight, edge = 30;   // half a button
+    for (const b of callBox.children) {
+      const p = game.projectPoint(game.pocketMouth(b.dataset.pocket));
+      const at = p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h
+        ? `translate(${Math.round(Math.min(w - edge, Math.max(edge, p.x)))}px, ${Math.round(Math.min(h - edge, Math.max(edge, p.y)))}px)` : '';
+      if (b.at === at) continue;
+      b.at = at;
+      b.style.transform = at;
+      b.style.visibility = at ? '' : 'hidden';        // behind the camera or off the stage
+    }
   }
 
   /** What the rolling stroke has so far: the cushions are counted out loud, like a referee does. */
@@ -313,11 +340,13 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
 
   function callPocket(i) {
     if (!active || over || !isLocal() || game.state === 'rolling') return;
-    called = i;
-    net?.link.send({ t: 'call', pocket: i });
     choosing = false;
-    game.highlightPocket(i);
-    game.lockInput(free());
+    if (i !== called) {                              // the marked one again: only closes the buttons
+      called = i;
+      net?.link.send({ t: 'call', pocket: i });
+      game.highlightPocket(i);
+      game.lockInput(free());
+    }
     render();
   }
 
@@ -661,6 +690,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     game.off('physics', onPhysics);
     game.off('stopped', onStopped);
     game.setBallInHand(false);
+    showCall(false);                                 // before allowCameras(null): the camera goes back to a match view
     game.setAids(true);
     game.allowCameras(null);
     game.lockInput({});
@@ -669,6 +699,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     stage.parentElement.classList.remove('match-on');
     skills.stop();
     game.highlightBall(null);
+    callBox.remove(); callBox = null;
     bar.remove(); bar = null;
     dock.remove(); dock = null; hand = null;
     dialog?.remove(); dialog = null; againBtn = null;

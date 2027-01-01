@@ -194,8 +194,15 @@ function toggleAimLine() { game.setAimLine(!aimLineOn); }
 let autoTopOn = (() => { try { return localStorage.getItem('bt.autoTop') !== '0'; } catch { return true; } })();
 let autoCam = null;              // { prev, delay, hold } — delay>0: waiting to fly up; hold>=0: counting down to return
 let autoCamOwn = false;          // true while autoCam itself is changing the camera
+let topFrom = null;              // the view the app left for 'top' by itself; null once the player picks a view
+let topHeld = false;             // holdTopView(true): the match needs the whole table for a moment
 const AUTO_TOP_DELAY = 0.25, AUTO_TOP_HOLD = 1.2;
-function autoCamSet(m) { autoCamOwn = true; try { rig.setMode(m); } finally { autoCamOwn = false; } }
+function autoCamSet(m) {
+  const was = rig.getMode();
+  if (m === 'top' && was !== 'top' && was !== 'attract') topFrom = was;
+  autoCamOwn = true;
+  try { rig.setMode(m); } finally { autoCamOwn = false; }
+}
 function autoTopStart(delay = AUTO_TOP_DELAY) {
   if (!autoTopOn || autoCam || locks.camera || !camAllowed('top')) return;   // tutorial owns the camera
   const m = rig.getMode();
@@ -849,6 +856,12 @@ window.addEventListener('blur', () => { charging = false; aimDrag = null; placeD
 // ------------------------------------------------------------------ the public API
 function emitAim() { emit('aim', shotCopy()); }
 
+const _spot = scene.camera.position.clone();
+function projectPoint({ x, z }) {
+  _spot.set(x, 0, z).project(scene.camera);
+  return _spot.z < 1 ? { x: view.offsetLeft + (_spot.x + 1) / 2 * view.clientWidth, y: view.offsetTop + (1 - _spot.y) / 2 * view.clientHeight } : null;
+}
+
 const game = {
   get balls() { return balls; },
   get state() { return state; },
@@ -970,6 +983,25 @@ const game = {
     if (locks.place && state === 'placing' && !placingCueOnly) exitPlacing();   // ball in hand is granted by the rules, not by the user
   },
   highlightPocket(i) { scene.highlightPocket(i); },
+  /** Middle of the hole as it is drawn: a little behind TABLE.pockets, where a ball counts as caught. */
+  pocketMouth: (i) => scene.pocketMouth(i),
+  /** Where the point {x,z} of the cloth is on screen, in px of the stage; null behind the camera. */
+  projectPoint,
+  /** true: fly to 'top' (all six pockets in sight). false: back to the view the player aimed with, also when it was the automatic
+   *  top view of the last stroke that took them away from it. A view they pick in between stays. */
+  holdTopView(on) {
+    if (on) {
+      if (topHeld || locks.camera || !camAllowed('top')) return;
+      topHeld = true;
+      autoCam = null;                               // its pending move must not run under the hold
+      autoCamSet('top');
+      return;
+    }
+    if (!topHeld) return;
+    topHeld = false;
+    if (state === 'rolling' && autoTopOn) return;   // a stroke is on its way: it wants 'top' anyway
+    if (topFrom && rig.getMode() === 'top' && !locks.camera && camAllowed(topFrom)) autoCamSet(topFrom);
+  },
   /** Target-ball effect (glow ring on the cloth + rim light, no text). id | null clears. */
   highlightBall(id) { hlBallId = typeof id === 'number' && id >= 0 && id <= 15 ? id : null; if (hlBallId === null) scene.setBallHighlight(null, null); },
   /** Add object ball id (1..15) at (x,z). false if invalid id / already on the table / spot occupied / inside a pocket / mid-shot. */
@@ -1127,7 +1159,10 @@ function syncShotUI() {
 }
 
 rig.onChange((m) => {
-  if (!autoCamOwn) autoCam = null;              // user / tutorial picked a view: do not fly back
+  if (!autoCamOwn) {
+    autoCam = null;                             // user / tutorial picked a view: do not fly back
+    if (m !== 'attract') { topFrom = null; topHeld = false; }   // the menu backdrop is no pick: the view comes back after it
+  }
   guideDirty = true;                            // the ghost ball is hidden in the overlap view
   scene.setLampVisible(m !== 'top');
   if (m === 'attract') return;                  // menu backdrop: not a view the user or the tutorial picked
@@ -1331,11 +1366,7 @@ loadBalls(createRack('8ball').map((b) => b));   // fresh state through the same 
 requestAnimationFrame((t) => { last = t; frame(t); });
 initWasmPhysics();                                // faster aim prediction; JS is used until (or unless) it is ready
 
-const _spot = scene.camera.position.clone();
-const guideCat = createGuideCat(stage, { project({ x, z }) {
-  _spot.set(x, 0, z).project(scene.camera);
-  return _spot.z < 1 ? { x: view.offsetLeft + (_spot.x + 1) / 2 * view.clientWidth, y: view.offsetTop + (1 - _spot.y) / 2 * view.clientHeight } : null;
-} });
+const guideCat = createGuideCat(stage, { project: projectPoint });
 const tutorial = initTutorial(game, document.getElementById('side-panel'), { keys, cat: guideCat });
 
 // ------------------------------------------------------------------ main menu, match, cue choice
@@ -1405,7 +1436,7 @@ function closeMenu() {
   menu.close({ animate: true });
   appEl.classList.remove('menu-open');
   scene.setMood('play');
-  if (rig.getMode() === 'attract') rig.setMode(menuCam);
+  if (rig.getMode() === 'attract') autoCamSet(menuCam);   // putting the view back is not picking one
   match.pause(false);
   resize();
 }

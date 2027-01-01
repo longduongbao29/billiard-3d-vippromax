@@ -2470,7 +2470,7 @@ export function createScene(container, opts = {}) {
     get busy() { return !!rack || effectsOn.length > 0 || pulses.some((q) => q.m.visible) || (cover.visible && coverK < 1) || fadeK > 0.002; },
     resize, syncBalls, snapshot, applyFrame, resetBallState, flyOff, setCue, setCueStyle, renderCuePreview,
     setTableKind, setTableStyle, setBallSet, swapCueBall, renderLookPreview,
-    guides, showMarkers, slideMarkers, highlightPocket, setBallHighlight, setPlaceRing, update,
+    guides, showMarkers, slideMarkers, highlightPocket, pocketMouth: (i) => ({ x: POCKETS[i].x, z: POCKETS[i].z }), setBallHighlight, setPlaceRing, update,
     render() {
       applyRackOffsets();
       if (shadowCastersMoved()) renderer.shadowMap.needsUpdate = true;
