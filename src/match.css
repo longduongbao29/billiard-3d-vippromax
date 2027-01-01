@@ -1,22 +1,29 @@
 /* Match bar, foul notice, pocket calling and result dialog (src/match.js). Tokens come from style.css. */
 
-/* the score board of a broadcast, in the corner: two rows, the player at the table on a warm plate, the message folding out below */
-#match-bar { position: absolute; top: calc(8px + var(--titlebar-h, 0px)); left: var(--board-x, 126px); z-index: 9; width: max-content; min-width: 170px; max-width: clamp(190px, calc(50cqw - 318px), 300px);
-  color: var(--ink); font-size: 13px; line-height: 1.2; animation: mb-drop .6s cubic-bezier(.2, .8, .2, 1) backwards; }
-.mb-board { position: relative; z-index: 0; display: flex; flex-direction: column; }
-.mb-board::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px;
-  background: linear-gradient(90deg, rgba(22, 25, 30, .95), rgba(8, 9, 11, .86)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset -1px 0 0 rgba(233, 185, 73, .55), 0 8px 20px rgba(0, 0, 0, .45); }
-.mb-light { position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 50%; pointer-events: none; border-radius: 3px; transform: translate(3px, 0) skewX(-14deg);
-  background: linear-gradient(90deg, #8a2a1a, #601b13 60%, rgba(91, 25, 18, .25)); transition: transform .6s cubic-bezier(.3, 1, .4, 1); }
-.mb-light::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px 0 0 3px; background: #f2c65a; }
-#match-bar[data-turn="1"] .mb-light { transform: translate(-3px, 100%) skewX(-14deg); }
-@keyframes mb-drop { from { opacity: 0; transform: translateX(-28px); } }
-
-.mb-side { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 11px 0 7px; color: var(--dim); white-space: nowrap; transition: color .35s ease; }
+/* the score of a broadcast: a plate towards each top corner, mirrored, warm under the player at the table; the message folds out
+   under that one. --plate-l / --plate-r: the corner buttons they stand beside (measured in ui.js) */
+#match-bar { --plate-w: 240px; --line-w: 220px; position: absolute; top: calc(8px + var(--titlebar-h, 0px)); left: var(--plate-l, 122px); right: var(--plate-r, 62px); z-index: 9; display: flex; justify-content: space-between; align-items: flex-start;
+  color: var(--ink); font-size: 13px; line-height: 1.2; pointer-events: none; }
+.mb-side { position: relative; z-index: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; box-sizing: border-box; min-width: 150px; max-width: var(--plate-w); height: 48px; padding: 0 13px 0 8px;
+  color: var(--dim); white-space: nowrap; pointer-events: auto; transition: color .35s ease; animation: mb-drop-l .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.touch .mb-side { pointer-events: none; }
+/* two plates on top of each other: the turn cross-fades, nothing moves */
+.mb-side::before, .mb-side::after { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px; }
+.mb-side::before { background: linear-gradient(90deg, rgba(22, 25, 30, .95), rgba(8, 9, 11, .84)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset -1px 0 0 rgba(233, 185, 73, .45), 0 8px 20px rgba(0, 0, 0, .45); }
+.mb-side::after { background: linear-gradient(90deg, #8a2a1a, #601b13 65%, rgba(91, 25, 18, .55)); box-shadow: inset 3px 0 0 #f2c65a, inset 0 1px 0 rgba(255, 255, 255, .16); opacity: 0; transition: opacity .45s ease; }
 .mb-side.on { color: #fff; }
-.mb-name { display: flex; flex: 1 1 auto; align-items: center; gap: 3px; min-width: 0; }
-.mb-sub { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 5px; }
-.mb-who { overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.45; }
+.mb-side.on::after { opacity: 1; }
+.mb-side.p1 { align-items: flex-end; margin-left: auto; padding: 0 8px 0 13px; animation-name: mb-drop-r; }
+.p1::before, .p1::after { transform: skewX(14deg); }
+.p1::before { background: linear-gradient(270deg, rgba(22, 25, 30, .95), rgba(8, 9, 11, .84)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 1px 0 0 rgba(233, 185, 73, .45), 0 8px 20px rgba(0, 0, 0, .45); }
+.p1::after { background: linear-gradient(270deg, #8a2a1a, #601b13 65%, rgba(91, 25, 18, .55)); box-shadow: inset -3px 0 0 #f2c65a, inset 0 1px 0 rgba(255, 255, 255, .16); }
+@keyframes mb-drop-l { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes mb-drop-r { from { opacity: 0; transform: translateX(28px); } }
+.p1 .mb-name, .p1 .mb-sub { flex-direction: row-reverse; }
+.p1 .mb-name .ic { transform: scaleX(-1); }
+.mb-name { display: flex; align-items: center; gap: 3px; min-width: 0; max-width: 100%; }
+.mb-sub { display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 2px; }
+.mb-who { overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.5; }
 .mb-side.on .mb-who { font-weight: 700; }
 /* the turn is marked by an arrow and a heavier name, not only by colour */
 .mb-name .ic { flex: none; visibility: hidden; color: var(--accent); }
@@ -32,8 +39,10 @@
 .mb-ball.num { width: 19px; height: 19px; display: grid; place-items: center; }
 .mb-ball.num b { width: 13px; height: 13px; border-radius: 50%; background: #f6f3ea; color: #111; font-size: 10px; font-weight: 800; line-height: 13px; letter-spacing: -.04em; text-align: center; }
 
-.mb-line { position: absolute; top: calc(100% + 1px); left: -5px; right: 5px; z-index: 0; padding: 3px 10px 4px 11px; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+.mb-line { position: absolute; top: calc(100% + 1px); left: -2px; z-index: 0; width: max-content; max-width: var(--line-w); box-sizing: border-box; padding: 3px 12px 4px 11px; text-align: left; transition: opacity .3s ease, transform .3s ease; }
 .mb-line::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px; background: rgba(8, 9, 11, .84); box-shadow: inset 3px 0 0 rgba(242, 198, 90, .7), 0 6px 14px rgba(0, 0, 0, .4); }
+#match-bar[data-turn="1"] .mb-line { left: auto; right: -2px; padding: 3px 11px 4px 12px; text-align: right; }
+#match-bar[data-turn="1"] .mb-line::before { transform: skewX(14deg); box-shadow: inset -3px 0 0 rgba(242, 198, 90, .7), 0 6px 14px rgba(0, 0, 0, .4); }
 #match-bar.quiet .mb-line, #stage:has(> .mb-foul.show) .mb-line { opacity: 0; transform: translateY(-6px); }   /* the foul notice says it already */
 .mb-msg { font-size: 11.5px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mb-msg.fresh { animation: mb-msg .4s cubic-bezier(.2, .8, .2, 1); }
@@ -46,22 +55,14 @@
 .mb-icon:active { transform: scale(.94); }
 .mb-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* a PC window between the two sizes: smaller balls; narrower still, the corner belongs to the home button and the board hangs below it */
+/* a PC window between the two sizes: smaller balls */
 @container stage (max-width: 1279px) {
-  :root:not(.compact) #match-bar { font-size: 12px; max-width: clamp(190px, calc(50cqw - 260px), 300px); }
-  :root:not(.compact) #match-bar .mb-side { gap: 6px; }
-  :root:not(.compact) #match-bar .mb-ball.num { width: 12px; height: 12px; }
-  :root:not(.compact) #match-bar .mb-ball.num b { width: 9px; height: 9px; font-size: 7.5px; line-height: 9px; }
-  :root:not(.compact) #match-bar .mb-balls { gap: 1px; }
+  :root:not(.compact) #match-bar { font-size: 12px; }
+  :root:not(.compact) #match-bar .mb-ball.num { width: 15px; height: 15px; }
+  :root:not(.compact) #match-bar .mb-ball.num b { width: 11px; height: 11px; font-size: 8.5px; line-height: 11px; }
 }
-/* the hint pill is centred and wide: here it goes under the message line, not across its end */
-@container stage (max-width: 1199px) {
-  :root:not(.compact) #stage:has(> #match-bar) #hud { top: calc(var(--hud-y, var(--hud-top)) + 24px); }
-}
-@container stage (max-width: 1099px) {
-  :root:not(.compact) #match-bar { top: calc(64px + var(--titlebar-h, 0px)); left: 14px; max-width: 280px; }
-  :root:not(.compact) #app.match-on #emote-btn { top: calc(156px + var(--titlebar-h, 0px)); }
-}
+#app.match-on #emote-btn { top: calc(88px + var(--titlebar-h, 0px)); }
+#app.match-on .em-show { top: calc(var(--hud-top) + 24px); }
 
 /* a foul: one television caption under the score bar. It plays once and takes no touch; under the pocket rings (13) */
 .mb-foul { position: absolute; left: 0; right: 0; top: calc(var(--hud-y, var(--hud-top)) + 4px); z-index: 12; width: max-content; max-width: min(560px, calc(100% - 24px));
@@ -138,10 +139,14 @@
 .mb-secondary { background: var(--glass); color: var(--ink); border: 1px solid var(--line-2); }
 .mb-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* phone: hard up in the corner, beside the notch the stage already keeps clear of */
-.compact #match-bar { top: calc(6px + var(--titlebar-h, 0px)); left: 6px; min-width: 150px; max-width: 240px; font-size: 11px; }
-.compact .mb-side { gap: 6px; height: 21px; padding: 0 9px 0 5px; }
-.compact .mb-sub { gap: 4px; }
+/* phone: hard up in the corners, beside the notch the stage already keeps clear of */
+.compact #match-bar { --plate-w: 185px; --line-w: 190px; }
+@container stage (max-width: 799px) { .compact #match-bar { --plate-w: 180px; --line-w: 170px; } }
+@container stage (max-width: 699px) { .compact #match-bar { --plate-w: 160px; --line-w: 150px; } }
+.compact #match-bar { top: calc(6px + var(--titlebar-h, 0px)); left: var(--plate-l, 6px); right: var(--plate-r, 56px); font-size: 11px; }
+.compact .mb-side { min-width: 120px; height: 41px; padding: 0 10px 0 6px; }
+.compact .mb-side.p1 { padding: 0 6px 0 10px; }
+.compact .mb-sub { gap: 4px; height: 17px; }
 .compact .mb-balls { gap: 1px; }
 .compact .mb-ball { width: 11px; height: 11px; }
 .compact .mb-ball.num { width: 12px; height: 12px; }
@@ -151,14 +156,28 @@
 .compact .mb-cards i { width: 8px; height: 11px; }
 .compact .mb-points { font-size: 14px; }
 .compact .mb-msg { font-size: 10.5px; line-height: 1.15; }
-/* the cat button moves under the board, and up again once the message has folded */
+/* the cat button moves under the left plate, and up again once nothing hangs there */
 .compact #app.match-on #emote-btn { top: calc(80px + var(--titlebar-h, 0px)); left: 6px; width: 40px; height: 40px; transition: transform .16s ease, translate .3s ease, color .2s ease, opacity .25s ease; }
 .compact #app.match-on #stage:has(> #match-bar.quiet) #emote-btn { translate: 0 -28px; }
-.compact #app.match-on .em-show.left { top: calc(var(--hud-top) + 22px); }
+/* a meme comes from its player's corner, beside the force bar and beside the shoot column */
+.compact #app.match-on .em-show.left { left: 88px; }
+.compact #app.match-on .em-show.right { right: 120px; }
 .compact #app.match-on #power-slider { height: clamp(140px, 45vh, 230px); }
-/* the hint and the foul notice keep to the room between the board and the shoot column */
-.compact #stage:has(> #match-bar) #hud { left: 252px; right: 112px; transform: none; margin: 0 auto; width: max-content; max-width: calc(100% - 364px); white-space: normal; text-align: center; line-height: 1.3; border-radius: 14px; }
-.compact .mb-foul { left: 252px; right: 112px; max-width: calc(100% - 364px); }
+/* the hint is centred and keeps between where the two message lines can be (the right one starts left of ☰) */
+.compact #stage:has(> #match-bar) #hud { width: max-content; max-width: calc(100% - 2 * (var(--plate-r, 56px) + 196px)); white-space: normal; text-align: center; line-height: 1.3; border-radius: 14px; }
+@container stage (max-width: 799px) { .compact #stage:has(> #match-bar) #hud { max-width: calc(100% - 2 * (var(--plate-r, 56px) + 176px)); } }
+@container stage (max-width: 699px) { .compact #stage:has(> #match-bar) #hud { max-width: calc(100% - 2 * (var(--plate-r, 56px) + 156px)); } }
+/* a low phone: under the right plate the line would run into the move button, so it always hangs on the left */
+@media (max-height: 389px) {
+  .compact #match-bar[data-turn="1"] .mb-line { left: -2px; right: auto; padding: 3px 12px 4px 11px; text-align: left; }
+  .compact #match-bar[data-turn="1"] .mb-line::before { transform: skewX(-14deg); box-shadow: inset 3px 0 0 rgba(242, 198, 90, .7), 0 6px 14px rgba(0, 0, 0, .4); }
+}
+@media (min-height: 390px) { .compact #app.match-on #stage:has(> #match-bar[data-turn="1"]) #emote-btn { translate: 0 -28px; } }
+/* ...and then only the left line is there to keep clear of, so the hint gets that much more room */
+@media (max-height: 389px) {
+  .compact #stage:has(> #match-bar) #hud { max-width: calc(100% - 340px); }
+}
+@media (max-height: 389px) and (max-width: 699px) { .compact #stage:has(> #match-bar) #hud { max-width: calc(100% - 320px); } }
 .compact #shoot-cluster > .mb-icon { width: 42px; height: 42px; }
 /* too low for one more floor in the column: beside the angle read-out instead */
 @media (max-height: 369px) { .compact #shoot-cluster > .mb-icon { position: absolute; right: 100%; top: 0; } }
@@ -171,8 +190,8 @@
 .compact .mb-result .mb-card { padding: 14px 18px; }
 .compact .mb-card p { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
-  #match-bar, .mb-msg.fresh, .mb-result, .mb-result::before, .mb-result::after, .mb-card > *, .mb-card h2 { animation: none; }
-  .mb-light, .mb-line { transition: none; }
+  .mb-side, .mb-msg.fresh, .mb-result, .mb-result::before, .mb-result::after, .mb-card > *, .mb-card h2 { animation: none; }
+  .mb-side::after, .mb-line { transition: none; }
   .mb-foul.show, .mb-foul.show::before, .mb-foul.show > * { animation: none; }
   .mb-pocket::before { display: none; }
 }

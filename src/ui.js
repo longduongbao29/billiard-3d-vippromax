@@ -665,8 +665,10 @@ export function createUI(stage, hd) {
     const match = stage.querySelector('#match-bar');
     let top = bar.offsetHeight ? bar.offsetTop + bar.offsetHeight : 0;
     if (match && match.offsetHeight) {
-      // the score board stands in the corner, right of the buttons there; it pushes the table down only where it hangs below the top bar
-      if (tbLeft.offsetWidth) stage.style.setProperty('--board-x', bar.offsetLeft + tbLeft.offsetLeft + tbLeft.offsetWidth + 10 + 'px');
+      // the score plates stand beside the corner buttons (home on a PC, ☰ everywhere), whatever those measure; they push the
+      // table down only if they are taller than the top bar
+      stage.style.setProperty('--plate-l', (tbLeft.offsetWidth ? bar.offsetLeft + tbLeft.offsetLeft + tbLeft.offsetWidth + 6 : 6) + 'px');
+      stage.style.setProperty('--plate-r', stage.clientWidth - (bar.offsetLeft + tbRight.offsetLeft) + 6 + 'px');
       top = Math.max(top, match.offsetTop + match.offsetHeight);
       stage.style.setProperty('--hud-y', Math.round(bar.offsetTop + bar.offsetHeight + 6) + 'px');   // status pill, toast, foul notice
     } else stage.style.removeProperty('--hud-y');

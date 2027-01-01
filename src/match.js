@@ -200,13 +200,11 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
       side.append(top, sub);
       return { side, sub };
     });
-    const board = el('div', 'mb-board');
-    board.append(el('div', 'mb-light'), sides[0].side, sides[1].side);
     const line = el('div', 'mb-line');
     msgEl = el('div', 'mb-msg');
     msgEl.setAttribute('aria-live', 'polite');
     line.append(msgEl);
-    bar.append(board, line);
+    bar.append(sides[0].side, sides[1].side, line);   // a plate in each top corner; the line hangs under the one at the table
     stage.append(bar);
     // moving the cue ball and changing the pocket sit under the thumb, at the top of the shoot column, not in the score board
     moveBtn = button('mb-move mb-icon', undefined, letPlace);
