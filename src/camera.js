@@ -276,6 +276,9 @@ export class CameraRig {
     for (const cb of this.listeners) cb(mode);
   }
 
+  /** The next turn of the aim is ours, not the player's hand: the view swings round instead of jumping. false = the hand is back. */
+  easeAim(on = true) { this._ease = on ? 1.2 : 0; }
+
   setFocus(angle, x, z, instant = false) {
     const f = this.focus;
     f.tAngle = angle; f.tx = x; f.tz = z;
@@ -483,7 +486,8 @@ export class CameraRig {
     // smooth the focus so the view follows the aim continuously but without jitter
     if (this._fadeIn > 0) { this._fadeIn = Math.max(0, this._fadeIn - dt); this.fade = this._fadeIn / 0.25; }
     const f = this.focus;
-    const ka = 1 - Math.exp(-18 * dt), kp = 1 - Math.exp(-9 * dt);
+    this._ease = Math.max(0, (this._ease || 0) - dt);
+    const ka = 1 - Math.exp(-(this._ease ? 5 : 18) * dt), kp = 1 - Math.exp(-9 * dt);
     f.angle += wrapPi(f.tAngle - f.angle) * ka;
     f.x += (f.tx - f.x) * kp;
     f.z += (f.tz - f.z) * kp;

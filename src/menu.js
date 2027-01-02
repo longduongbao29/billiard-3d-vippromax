@@ -189,6 +189,11 @@ function loadPlay() {
 const savePlay = (p) => { try { localStorage.setItem(PLAY_KEY, JSON.stringify(p)); } catch { /* ignore */ } };
 
 // Radio group with one tab stop; arrows move and select (the platform pattern).
+/** Where the camera goes once the balls have stopped: [id, short name, in full]. */
+export const BACK_VIEWS = [
+  ['off', 'Ở yên', 'Ở yên góc đang xem'], ['last', 'Góc vừa ngắm', 'Về góc nhìn trước khi đánh'], ['stand', 'Đứng nhìn', 'Luôn về Đứng nhìn'],
+  ['stance', 'Xuống bộ', 'Luôn về Xuống bộ'], ['free', 'Tự do', 'Luôn về Tự do'], ['overlap', 'Độ chồng', 'Luôn về Nhìn độ chồng'],
+];
 function choices(label, cls, options, value, onPick, render) {
   const group = h('div', { class: cls, role: 'radiogroup', 'aria-label': label });
   const btns = options.map((o) => h('button', { type: 'button', role: 'radio', class: 'mn-choice', 'data-id': o.id }, render ? render(o) : o.name));
@@ -660,7 +665,8 @@ export function createMenu(host, api) {
       ['aim', 'eye', 'Ngắm và góc nhìn', () => [
         S.sens && slide({ label: 'Độ nhạy vuốt ngắm', hint: 'Thấp: ngắm mịn. Cao: xoay nhanh', min: S.sens.min, max: S.sens.max, value: S.sens.get(), onInput: (v) => S.sens.set(v) }),
         toggle('autoTop', 'Tự về góc nhìn trên', 'Sau khi đánh, xem bi lăn từ trên xuống'),
-        toggle('autoBack', 'Tự quay lại góc ngắm', 'Bi dừng thì từ góc trên về lại góc nhìn trước khi đánh'),
+        h('div', { class: 'st-row st-pick' }, h('span', { class: 'st-words' }, h('b', null, 'Bi dừng thì về'), h('small', null, 'Góc nhìn khi đến lượt ngắm tiếp')),
+          choices('Bi dừng thì về', 'mn-seg st-back', BACK_VIEWS.map(([id, name]) => ({ id, name })), s.autoBack, (v) => { S.set('autoBack', v); s.autoBack = v; })),
         S.openViews && h('button', { type: 'button', class: 'st-row', onclick: () => S.openViews() }, h('span', { class: 'st-words' }, h('b', null, 'Góc nhìn mặc định'), h('small', null, 'Chỉnh Đứng nhìn và Xuống bộ ngay trên bàn')), icon('chevron-right', 20)),
       ]],
       ['keys', isTouch() ? 'hand' : 'keyboard', isTouch() ? 'Cách điều khiển' : 'Phím và chuột', () => [

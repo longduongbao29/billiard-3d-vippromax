@@ -82,6 +82,7 @@ game = {
   setRack(type),                 // '8ball' | '9ball' | 'empty'
   getShot(),                     // -> { angle, power, spinX, spinY } (copy)
   setShot(partial),              // merge; updates cue stick, guides, spin widget, power bar
+  aimAfresh(ids?, keep?),        // start of a stroke: turn the cue to the nearest ball (of ids) in sight; not while the aim is locked
   aimAt(x, z),                   // set angle so cue ball centre heads to point (x,z)
   setCameraMode(mode),           // 'stand' | 'stance' | 'top' | 'free' | 'overlap'  (smooth transition)
   getCameraMode(),
@@ -223,7 +224,7 @@ wheel -> chụm/mở hai ngón; G/L/P/M -> the named button (in menu ☰ on phon
 Sentence case everywhere: no uppercase letter-spaced captions. One accent; it marks the primary action and the current choice only.
 
 ### `ui.js`: `createUI(stage, hd)`
-Handlers `hd`: `rack(type)`, `reset()`, `replay()`, `place()`, `camera(mode)`, `guide(level)`, `aimLine()`, `mute()`, `autoTop()`, `autoBack()`,
+Handlers `hd`: `rack(type)`, `reset()`, `replay()`, `place()`, `camera(mode)`, `guide(level)`, `aimLine()`, `mute()`, `autoTop()`, `autoBack(to)` (to: 'off'|'last'|'stand'|'stance'|'free'|'overlap'),
 `quality('lite'|'smooth'|'sharp'|'ultra')`, `help()`, `panelToggle()`, `cancelPick()`, `shootPress()`, `shootRelease()`, `nudgeStart(±1)`, `nudgeEnd()`,
 `spin(x,y)`, `powerSlider(0..1)`. A handler may refuse the input; app.js then calls `setPower` / `setSpin` back with the true value.
 
@@ -264,7 +265,7 @@ api = {
   startFree(), startTraining(room),    // room: 'home' 'aim' 'free' 'positions' 'vision' 'lessons' 'drills' 'coach'
   resume(), canResume() -> {label}|null,
   cues: CUES, getCue() -> id, setCue(id), cuePreview(id, w, h) -> dataURL,
-  settings: { get() -> {sound:bool, quality:'lite'|'smooth'|'sharp'|'ultra', autoTop:bool, autoBack:bool, autoFx:bool, fps:bool}, set(key, value) },
+  settings: { get() -> {sound:bool, quality:'lite'|'smooth'|'sharp'|'ultra', autoTop:bool, autoBack:'off'|'last'|'stand'|'stance'|'free'|'overlap', autoFx:bool, fps:bool}, set(key, value) },
   progress() -> { lessonsDone, lessonsTotal, stars, starsTotal, played, won },
 }
 // app.js handles Esc itself (calls back()); start* / resume close the menu, menu.js never closes itself.

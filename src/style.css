@@ -452,3 +452,6 @@ html:not(.touch) .pop { background: rgba(13, 16, 20, .78); -webkit-backdrop-filt
 
 #fps { position: absolute; left: 50%; bottom: 4px; z-index: 70; transform: translateX(-50%); padding: 1px 8px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #9dffb0; background: rgba(0, 0, 0, .7); pointer-events: none; }
 #fps[hidden] { display: none; }
+.pm-back { flex-direction: column; align-items: stretch; gap: 2px; }
+.pm-back .seg { grid-auto-columns: auto; }
+.pm-back .seg .btn { padding: 0 4px; white-space: nowrap; }

@@ -502,6 +502,7 @@ export function createMatch(game, stage, { onExit = () => {}, onLayout = () => {
     }
     game.lockInput({ ...free(), shoot: needsCall() });
     if (cuePlacement(rules)) letPlace();
+    if (!rules.breaking) game.aimAfresh(legalTargets(rules, tableIds()));
     render();
     if (opts.opponent === 'ai' && skills.isOn() && !rules.breaking) mischief(++run);
   }

@@ -462,3 +462,5 @@ html:not(.touch) .mn-root ::-webkit-scrollbar-thumb:hover { background: rgba(255
 /* the lobby's top line is full on a small phone: the name gives way, or it would run into the logo */
 .mn-root .mn-lobby .mn-corners:has(.mn-update:not([hidden])) .mn-nametag input { width: 88px; }
 .mn-update:disabled { cursor: default; font-variant-numeric: tabular-nums; }
+.st-pick { flex-wrap: wrap; gap: 4px 24px; }
+.st-pick .st-back { margin: 0 -14px; }
