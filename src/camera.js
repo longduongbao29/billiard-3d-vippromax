@@ -34,6 +34,7 @@ const pickView = ({ h, dist, look }) => ({ h, dist, look });
 export const VIEW_DEFAULTS = { stand: pickView(PRESET.stand), stance: pickView(PRESET.stance) };
 const FREE_DEFAULT = { pos: new THREE.Vector3(0, 1.25, 1.75), target: new THREE.Vector3(0, 0, 0) };
 const TRANS_TIME = 0.6;
+const LOOK_LOW = 0.12, LOOK_TOP = 1.3;   // how flat and how steep lookBy() may get, rad; its eye stays 20 cm below the lamp (1.7 m)
 
 // ---- attract: a loop of slow shots, each [seconds, fov, from, to, look from, look to]. 'cue' shots are written in the frame of
 // the cue stick (x forward along the aim, z to the right, origin at the cue ball), the others in table coordinates.
@@ -82,6 +83,7 @@ export class CameraRig {
     this.objDist = { cur: 1.2, target: 1.2 };   // cue ball -> first object ball on the aim line ('overlap' framing)
     this.yaw = 0;
     this.pitch = 0;
+    this.look = { az: 0, tilt: 0, back: false };   // a walk round the table while the balls roll, see lookBy()
     this.focus = { angle: 0, x: -0.635, z: 0, tAngle: 0, tx: -0.635, tz: 0 };
     this.cur = pose();
     this.trans = null;
@@ -229,6 +231,20 @@ export class CameraRig {
     return p;
   }
 
+  get canLook() { return !this.locked && (this.mode === 'stand' || this.mode === 'stance') && !this.intro && !this.outro; }
+  /** Drag the aiming view round the middle of the table (dx, dy in px, the same way as the free view) until endLook(). */
+  lookBy(dx, dy) {
+    if (!this.canLook) return;
+    const k = Math.PI * 1.4 / Math.max(this.viewport.h, 1), l = this.look, v = this.views[this.mode], z = this.zoom[this.mode];
+    const h = v.h * z - PRESET[this.mode].lookY, flat = v.dist * z + v.look, e0 = Math.atan2(h, flat);
+    const most = Math.max(e0, Math.min(LOOK_TOP, Math.asin(Math.min(1, 1.5 / Math.hypot(h, flat)))));
+    l.back = false;
+    l.az = wrapPi(l.az - dx * k);
+    l.tilt = clamp(l.tilt + dy * k, Math.min(0, LOOK_LOW - e0), most - e0);
+  }
+  /** Walk back to the aiming view, the short way round. */
+  endLook() { this.look.back = true; }
+
   setMode(mode, instant = false) {
     if (!CAMERA_MODES.includes(mode)) return;
     const busy = this.intro || this.outro;
@@ -245,6 +261,7 @@ export class CameraRig {
     this.mode = mode;
     this.intro = null; this.outro = null;
     this.yaw = 0; this.pitch = 0;
+    this.look.az = this.look.tilt = 0;
     this._fadeIn = 0; this.fade = 0;
     if (mode !== 'attract') this.lastAim = mode;
     if (mode === 'attract') {
@@ -350,6 +367,14 @@ export class CameraRig {
       v.applyAxisAngle(right, this.pitch);
       v.setLength(len);
       p.target.copy(p.pos).add(v);
+    }
+    const { az, tilt } = this.look;
+    if (az !== 0 || tilt !== 0) {
+      const v = this._tmp.copy(p.pos).sub(p.target), r = v.length(), flat = Math.hypot(v.x, v.z) || 1e-6, e = Math.atan2(v.y, flat) + tilt;
+      const c = Math.cos(e) * r / flat;
+      p.pos.set(p.target.x + v.x * c, p.target.y + Math.sin(e) * r, p.target.z + v.z * c);
+      const up = new THREE.Vector3(0, 1, 0);
+      p.pos.applyAxisAngle(up, az); p.target.applyAxisAngle(up, az);
     }
     return p;
   }
@@ -462,6 +487,12 @@ export class CameraRig {
     f.angle += wrapPi(f.tAngle - f.angle) * ka;
     f.x += (f.tx - f.x) * kp;
     f.z += (f.tz - f.z) * kp;
+    const l = this.look;
+    if (l.back && (l.az || l.tilt)) {
+      const keep = Math.exp(-5 * dt);
+      l.az *= keep; l.tilt *= keep;
+      if (Math.abs(l.az) + Math.abs(l.tilt) < 0.002) l.az = l.tilt = 0;
+    }
     this.objDist.cur += (this.objDist.target - this.objDist.cur) * kp;
 
     if (this.intro) { this._updateIntro(dt); return; }

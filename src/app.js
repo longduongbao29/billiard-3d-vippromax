@@ -76,8 +76,9 @@ function newGovernor(fresh = false) {
   governor = autoFx ? new Governor({ max: 1, min, step: 0.1, ratio, level: was?.l ? 1 : 0, least: quality === 'lite' ? 1 : 0 }) : null;
 }
 newGovernor();
-// smoothing edges can cost as much as everything else on a weak GPU, and can only be chosen here, before the first frame
-const scene = createScene(view, { compact: compactGfx, weak: weakDevice, antialias: quality !== 'lite' && !governor?.level, pixelRatio: QUALITY[quality].pr });   // lighter materials on phones (decided once, at startup)
+// Edges are always smoothed: it can only be chosen here, before the first frame, and costs 1 ms on an Intel UHD 630. It was left
+// out on 'lite' and on a machine the governor had slowed down once, which then had jagged edges until the next start.
+const scene = createScene(view, { compact: compactGfx, weak: weakDevice, pixelRatio: QUALITY[quality].pr });   // lighter materials on phones (decided once, at startup)
 // 'ultra' supersamples on ordinary (dpr 1) desktop screens, where edges and ball numbers look rough otherwise. The pixel
 // budget keeps a 2K / 4K window from asking for more than an integrated GPU can fill.
 function renderRatio() {
@@ -177,6 +178,7 @@ const ui = createUI(stage, {
   aimLine: () => { if (!locks.guide) toggleAimLine(); },
   mute: () => toggleMute(),
   autoTop: () => toggleAutoTop(),
+  autoBack: () => { setAutoBack(!autoBackOn); ui.toast(autoBackOn ? 'Bi dừng sẽ tự quay lại góc ngắm' : 'Bi dừng sẽ ở lại góc Từ trên', 1800); },
   menuOpen: (on) => match.pause(on),
   viewEditor: () => openViewEditor(),
   looks: () => { ui.setMenu(false); openLooks(); },
@@ -204,12 +206,15 @@ function toggleAimLine() { game.setAimLine(!aimLineOn); }
 // shot (and demo / replay) flies the camera to 'top' shortly after the strike and LEAVES it there once
 // everything has stopped: the user asked for the table overview after each shot, and picks the next
 // aiming view themselves. Toggle: key V / "Tự về Trên" button, remembered.
+// With 'autoBack' on, the view they aimed with comes back once the balls have stopped and it is their turn.
 let autoTopOn = (() => { try { return localStorage.getItem('bt.autoTop') !== '0'; } catch { return true; } })();
 let autoCam = null;              // { prev, delay, hold } — delay>0: waiting to fly up; hold>=0: counting down to return
 let autoCamOwn = false;          // true while autoCam itself is changing the camera
 let topFrom = null;              // the view the app left for 'top' by itself; null once the player picks a view
 let topHeld = false;             // holdTopView(true): the match needs the whole table for a moment
-const AUTO_TOP_DELAY = 0.25, AUTO_TOP_HOLD = 1.2;
+const AUTO_TOP_DELAY = 0.25, AUTO_TOP_HOLD = 1.2, AUTO_BACK_HOLD = 0.9;
+let autoBackOn = stored('bt.autoBack') === '1', backIn = -1;   // backIn >= 0: seconds left on 'top' before going back
+let lastView = 'stand';          // the view in use, the menu backdrop left out
 function autoCamSet(m) {
   const was = rig.getMode();
   if (m === 'top' && was !== 'top' && was !== 'attract') topFrom = was;
@@ -224,7 +229,25 @@ function autoTopStart(delay = AUTO_TOP_DELAY) {
   if (delay <= 0) autoCamSet('top');
 }
 // A shot that stops before the fly-up delay still ends on 'top'.
-function autoTopEnd() { if (autoCam) { if (autoCam.delay > 0) { autoCam = null; autoCamSet('top'); } else autoCam.hold = AUTO_TOP_HOLD; } }
+function autoTopEnd() {
+  if (autoBackOn) backIn = AUTO_BACK_HOLD;
+  if (autoCam) { if (autoCam.delay > 0) { autoCam = null; autoCamSet('top'); } else autoCam.hold = AUTO_TOP_HOLD; }
+}
+function autoBackTick(dt) {
+  if (backIn < 0) return;
+  const m = rig.getMode();
+  if (m === 'attract') return;                      // the menu is open: afterwards
+  if (!autoBackOn || !topFrom || m !== 'top' || state === 'rolling' || state === 'replay') { backIn = -1; return; }
+  // the opponent's turn is watched from above to its end; nothing moves under a finger that aims or carries a ball
+  if (topHeld || locks.aim || locks.camera || demo || picker || aimDrag || placeDrag) return;
+  backIn -= dt;
+  if (backIn < 0 && camAllowed(topFrom)) autoCamSet(topFrom);
+}
+function setAutoBack(on) {
+  autoBackOn = on;
+  store('bt.autoBack', on ? '1' : '0');
+  ui.setAutoBack(on);
+}
 function autoTopTick(dt) {
   if (!autoCam) return;
   if (autoCam.delay > 0) { autoCam.delay -= dt; if (autoCam.delay <= 0) autoCamSet('top'); return; }
@@ -649,6 +672,7 @@ function spotUp(e) {
 }
 
 let aimDrag = null;   // {id, x, t, mode:'aim'|'top', a0}
+let lookDrag = null;  // {id, x, y}: nothing to aim while the balls roll, so the same drag walks round the table
 const AIM_SENS = 0.0018;          // mouse: rad per px
 // Finger swipe = the FAST aim mode: a phone screen is only ~800 CSS px wide, so the mouse gain made one full-width swipe
 // turn the cue ~85° and big re-aims took several swipes. Touch gets a higher base gain plus acceleration: a slow drag
@@ -669,7 +693,7 @@ view.addEventListener('pointerdown', (e) => {
       // landed: put it back, a pinch/tilt must never change the shot
       if (aimDrag && aimDrag.a0 != null && !locks.aim && state === 'aiming') game.setShot({ angle: aimDrag.a0 });
       if (spotDrag?.back && picker?.kind === 'spot') spotTo(picker, spotDrag.back.x, spotDrag.back.z);
-      aimDrag = null; placeDrag = null; spotDrag = null; scene.setPlaceRing(null); return;
+      aimDrag = null; placeDrag = null; spotDrag = null; lookDrag = null; scene.setPlaceRing(null); return;
     }   // cancel the one-finger aim so it cannot jump
   }
   if (e.button !== 0) return;
@@ -684,6 +708,11 @@ view.addEventListener('pointerdown', (e) => {
     const g = ground(e);
     if (g) { swipeFrom = { ...g, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); }
     e.stopPropagation();
+    return;
+  }
+  if (state === 'rolling' && rig.canLook) {
+    lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId);
     return;
   }
   if (state === 'placing') {
@@ -714,6 +743,11 @@ view.addEventListener('pointerdown', (e) => {
 view.addEventListener('pointermove', (e) => {
   if (touchPtrs.size >= 2) return;
   if (spotDrag && spotDrag.id === e.pointerId) { spotMove(e); return; }
+  if (lookDrag && lookDrag.id === e.pointerId) {
+    rig.lookBy(e.clientX - lookDrag.x, e.clientY - lookDrag.y);
+    lookDrag.x = e.clientX; lookDrag.y = e.clientY;
+    return;
+  }
   if (placeDrag && placeDrag.id === e.pointerId) {
     const g = ground(e);
     if (g && tryPlace(placeDrag.ball, g.x + placeDrag.dx, g.z + placeDrag.dz)) {
@@ -756,6 +790,7 @@ const pointerEnd = (e) => {
     if (placingCueOnly && b.id === 0) { preShot = cloneBalls(balls); emit('ballInHand', { x: b.pos.x, z: b.pos.z }); }
   }
   if (aimDrag && aimDrag.id === e.pointerId) aimDrag = null;
+  if (lookDrag && lookDrag.id === e.pointerId) lookDrag = null;
 };
 view.addEventListener('pointerup', pointerEnd);
 view.addEventListener('pointercancel', pointerEnd);
@@ -1180,8 +1215,10 @@ function syncShotUI() {
 rig.onChange((m) => {
   if (!autoCamOwn) {
     autoCam = null;                             // user / tutorial picked a view: do not fly back
-    if (m !== 'attract') { topFrom = null; topHeld = false; }   // the menu backdrop is no pick: the view comes back after it
+    // 'top' picked to watch the balls roll is left again like the automatic one; picked at any other time it is there to aim from
+    if (m !== 'attract') { topFrom = autoBackOn && m === 'top' && state === 'rolling' && lastView !== 'top' ? lastView : null; topHeld = false; }   // the menu backdrop is no pick: the view comes back after it
   }
+  if (m !== 'attract') lastView = m;
   guideDirty = true;                            // the ghost ball is hidden in the overlap view
   scene.setLampVisible(m !== 'top');
   if (m === 'attract') return;                  // menu backdrop: not a view the user or the tutorial picked
@@ -1335,6 +1372,8 @@ function frame(now) {
   if (state === 'placing' && placingCueOnly) { const c = cueBall(); if (c && !c.pocketed) scene.setPlaceRing(c.pos); }
   updateCue(dt);
   autoTopTick(dt);
+  autoBackTick(dt);
+  if (!lookDrag && state !== 'rolling') rig.endLook();
   rig.update(dt);
   if (sceneStirred()) stir();
   updateGuides(now);
@@ -1351,7 +1390,7 @@ function frame(now) {
     : (isTouchDevice ? 'Sắp bi — kéo bi để di chuyển · bấm lại nút Sắp bi để thoát' : 'Sắp bi — kéo bi để di chuyển · Esc để thoát');
   ui.setHud(hud);
   if ((!!picker && picker.kind !== 'spot') !== pickerShown) { pickerShown = !pickerShown; ui.setPickerActive(pickerShown); }
-  view.className = picker ? 'cursor-pick' : state === 'placing' ? view.className : (rig.getMode() === 'free' ? 'cursor-grab' : state === 'aiming' ? 'cursor-aim' : '');
+  view.className = picker ? 'cursor-pick' : state === 'placing' ? view.className : (rig.getMode() === 'free' || (state === 'rolling' && rig.canLook) ? 'cursor-grab' : state === 'aiming' ? 'cursor-aim' : '');
 }
 let rigPrimed = false, pickerShown = false;
 
@@ -1371,6 +1410,7 @@ syncDeviceClass();
 // initial UI sync
 ui.setCameraMode(rig.getMode());
 ui.setAutoTop(autoTopOn);
+ui.setAutoBack(autoBackOn);
 ui.setQuality(quality);
 ui.setGuide(guide);
 ui.setAimLine(aimLineOn);
@@ -1561,13 +1601,14 @@ const menu = createMenu(appEl, {
     openViews: () => openViewEditor(),
     // sample: what it sounds like now, played when the slider is let go
     volume: { max: VOLUME_MAX, get: (k) => audio.getVolume(k), set: (k, v) => audio.setVolume(k, v), sample: () => audio.ballHit(3) },
-    get: () => ({ sound: !audio.isMuted(), quality, autoTop: autoTopOn, autoFx, fps: showFps }),
+    get: () => ({ sound: !audio.isMuted(), quality, autoTop: autoTopOn, autoBack: autoBackOn, autoFx, fps: showFps }),
     set: (k, v) => {
       if (k === 'sound' && v === audio.isMuted()) toggleMute();
       else if (k === 'quality') setQuality(v);
       else if (k === 'autoFx') setAutoFx(v);
       else if (k === 'fps') { showFps = v; fpsEl.hidden = !v; store('bt.fps', v ? '1' : '0'); }
       else if (k === 'autoTop' && v !== autoTopOn) toggleAutoTop();
+      else if (k === 'autoBack') setAutoBack(v);
     },
   },
   progress: () => ({ ...tutorial.progress(), ...matchStats() }),

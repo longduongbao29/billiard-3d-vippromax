@@ -40,8 +40,9 @@ const HELP = [
     ['{cam5} — Nhìn độ chồng', 'Nhìn từ xa dọc đường cơ, ngang tầm bi: bi cái che mất bao nhiêu phần bi mục tiêu = độ chồng (lăn chuột zoom)', 'overlap'],
     ['Lăn chuột', 'Đổi độ cao + khoảng cách trong góc Đứng / Xuống bộ'],
     ['Chuột phải + kéo', 'Nghiêng / xoay nhẹ tầm nhìn'],
+    ['Kéo khi bi đang lăn', 'Đi vòng quanh bàn để xem (góc Đứng / Xuống bộ)'],
     ['{resetView}', 'Đặt lại góc nhìn mặc định'],
-    ['{autoTop}', 'Bật / tắt Tự về Trên: chuyển sang góc Từ trên khi bi lăn và ở lại đó sau khi bi dừng'],
+    ['{autoTop}', 'Bật / tắt Tự về Trên: chuyển sang góc Từ trên khi bi lăn và ở lại đó sau khi bi dừng (muốn tự quay lại thì bật Tự về góc ngắm)'],
   ]],
   ['Hỗ trợ ngắm', [
     ['{guide}', 'Đổi mức gợi ý: Đường đi → Bi ma → Tắt', 'guide'],
@@ -84,7 +85,7 @@ export function createUI(stage, hd) {
   const appEl = document.getElementById('app');
   const aside = document.getElementById('side-panel');
   // a control can sit in a top bar popover and in the pause menu: each name keeps every copy so they never disagree
-  const buttons = { reset: [], replay: [], place: [], aimLine: [], mute: [], autoTop: [], help: [], cam: {}, guide: {}, quality: {} };
+  const buttons = { reset: [], replay: [], place: [], aimLine: [], mute: [], autoTop: [], autoBack: [], help: [], cam: {}, guide: {}, quality: {} };
   const keep = (list, b) => { list.push(b); return b; };
   let pauseOpen = false, returnFocus = null;
   let curLocks = {}, allowedCams = null, curState = 'aiming', canReplay = false, compact = false;
@@ -217,7 +218,8 @@ export function createUI(stage, hd) {
     ...[volRow, sensRow].filter(Boolean),
     h('div', { class: 'pm-pair pm-switches' },
       keep(buttons.mute, mkSwitch({ label: 'Âm thanh', ic: 'volume-2', key: 'mute', onClick: () => hd.mute() })),
-      keep(buttons.autoTop, mkSwitch({ label: 'Tự về Trên', ic: 'circle-play', key: 'autoTop', note: 'Đánh xong chuyển sang góc Từ trên', onClick: () => hd.autoTop() }))),
+      keep(buttons.autoTop, mkSwitch({ label: 'Tự về Trên', ic: 'circle-play', key: 'autoTop', note: 'Đánh xong chuyển sang góc Từ trên', onClick: () => hd.autoTop() })),
+      ...(hd.autoBack ? [keep(buttons.autoBack, mkSwitch({ label: 'Tự về góc ngắm', ic: 'undo-2', note: 'Bi dừng thì rời góc Từ trên', onClick: () => hd.autoBack() }))] : [])),
     h('div', { class: 'pm-gfx' }, h('span', { text: 'Đồ họa' }), h('div', { class: 'seg' }, ...[['lite', 'Máy yếu'], ['smooth', 'Mượt'], ['sharp', 'Nét'], ['ultra', 'Rất nét']]
       .map(([q, label]) => keep(buttons.quality[q] ||= [], mkBtn({ label, title: 'Đồ họa: ' + label, onClick: () => hd.quality(q) }))))),
     ...(hd.viewEditor ? [viewEditorButton(() => hd.viewEditor())] : []));
@@ -691,6 +693,7 @@ export function createUI(stage, hd) {
     setGuide: (g) => { setActive(buttons.guide, g); aids.level = g; paintAids(); },
     setAimLine: (on) => { setSwitch(buttons.aimLine, on); aids.line = !!on; paintAids(); },
     setAutoTop: (on) => setSwitch(buttons.autoTop, on),
+    setAutoBack: (on) => setSwitch(buttons.autoBack, on),
     setQuality: (id) => setActive(buttons.quality, id),
     /** The picture of the player's cue, tip upwards, for the force slot. */
     setCueImage: (url) => { powerCue.src = url; },

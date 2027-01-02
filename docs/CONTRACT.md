@@ -223,11 +223,11 @@ wheel -> chụm/mở hai ngón; G/L/P/M -> the named button (in menu ☰ on phon
 Sentence case everywhere: no uppercase letter-spaced captions. One accent; it marks the primary action and the current choice only.
 
 ### `ui.js`: `createUI(stage, hd)`
-Handlers `hd`: `rack(type)`, `reset()`, `replay()`, `place()`, `camera(mode)`, `guide(level)`, `aimLine()`, `mute()`, `autoTop()`,
+Handlers `hd`: `rack(type)`, `reset()`, `replay()`, `place()`, `camera(mode)`, `guide(level)`, `aimLine()`, `mute()`, `autoTop()`, `autoBack()`,
 `quality('lite'|'smooth'|'sharp'|'ultra')`, `help()`, `panelToggle()`, `cancelPick()`, `shootPress()`, `shootRelease()`, `nudgeStart(±1)`, `nudgeEnd()`,
 `spin(x,y)`, `powerSlider(0..1)`. A handler may refuse the input; app.js then calls `setPower` / `setSpin` back with the true value.
 
-Returned object: `setCameraMode setGuide setAimLine setAutoTop setMuted setPlacing setSpin setPower(f, speed) setLastPower(f|null) setLocks
+Returned object: `setCameraMode setGuide setAimLine setAutoTop setAutoBack setMuted setPlacing setSpin setPower(f, speed) setLastPower(f|null) setLocks
 setAllowedCameras toast setHelp isHelpOpen setCompact setMenu isMenuOpen setPanelOpen isPanelOpen setPickerActive`, plus:
 - `setQuality(id)`: 'lite' | 'smooth' | 'sharp' | 'ultra'.
 - `setHud(text)`: transient status line; '' hides it. Called every frame.
@@ -264,7 +264,7 @@ api = {
   startFree(), startTraining(room),    // room: 'home' 'aim' 'free' 'positions' 'vision' 'lessons' 'drills' 'coach'
   resume(), canResume() -> {label}|null,
   cues: CUES, getCue() -> id, setCue(id), cuePreview(id, w, h) -> dataURL,
-  settings: { get() -> {sound:bool, quality:'lite'|'smooth'|'sharp'|'ultra', autoTop:bool, autoFx:bool, fps:bool}, set(key, value) },
+  settings: { get() -> {sound:bool, quality:'lite'|'smooth'|'sharp'|'ultra', autoTop:bool, autoBack:bool, autoFx:bool, fps:bool}, set(key, value) },
   progress() -> { lessonsDone, lessonsTotal, stars, starsTotal, played, won },
 }
 // app.js handles Esc itself (calls back()); start* / resume close the menu, menu.js never closes itself.

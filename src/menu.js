@@ -641,8 +641,9 @@ export function createMenu(host, api) {
       ['Vuốt một ngón', 'Ngắm'], ['Nút ◀ ▶', 'Chỉnh hướng thật nhỏ'], ['Kéo cây cơ bên trái', 'Kéo xuống để tăng lực'],
       ['Nút Bắn', 'Chạm để đánh, giữ để tụ lực'], ['Chạm bi trắng', 'Chọn điểm đánh trên bi cái'],
       ['Chụm hai ngón', 'Phóng to, thu nhỏ'], ['Kéo hai ngón', 'Xoay góc nhìn'],
+      ['Vuốt khi bi đang lăn', 'Đi vòng quanh bàn để xem'],
     ] : [
-      ['Kéo chuột', 'Ngắm'], ['Chuột phải, con lăn', 'Xoay và phóng to'], ['Giữ Shift', 'Chỉnh hướng mịn hơn'], ['Esc', 'Quay lại, đóng bảng đang mở'],
+      ['Kéo chuột', 'Ngắm'], ['Chuột phải, con lăn', 'Xoay và phóng to'], ['Kéo khi bi đang lăn', 'Đi vòng quanh bàn để xem'], ['Giữ Shift', 'Chỉnh hướng mịn hơn'], ['Esc', 'Quay lại, đóng bảng đang mở'],
     ];
     const TOPICS = [
       ['gfx', 'chart', 'Đồ họa', () => [
@@ -659,6 +660,7 @@ export function createMenu(host, api) {
       ['aim', 'eye', 'Ngắm và góc nhìn', () => [
         S.sens && slide({ label: 'Độ nhạy vuốt ngắm', hint: 'Thấp: ngắm mịn. Cao: xoay nhanh', min: S.sens.min, max: S.sens.max, value: S.sens.get(), onInput: (v) => S.sens.set(v) }),
         toggle('autoTop', 'Tự về góc nhìn trên', 'Sau khi đánh, xem bi lăn từ trên xuống'),
+        toggle('autoBack', 'Tự quay lại góc ngắm', 'Bi dừng thì từ góc trên về lại góc nhìn trước khi đánh'),
         S.openViews && h('button', { type: 'button', class: 'st-row', onclick: () => S.openViews() }, h('span', { class: 'st-words' }, h('b', null, 'Góc nhìn mặc định'), h('small', null, 'Chỉnh Đứng nhìn và Xuống bộ ngay trên bàn')), icon('chevron-right', 20)),
       ]],
       ['keys', isTouch() ? 'hand' : 'keyboard', isTouch() ? 'Cách điều khiển' : 'Phím và chuột', () => [
