@@ -1,7 +1,8 @@
-# The club room
+# The scenes
 
-A path-traced private billiards club, baked into textures. At run time it is textured geometry only
-(`MeshBasicMaterial`), loaded by `src/room.js` from `assets/room/`.
+Path-traced places for the table, baked into textures: the club (`build.py`, `assets/room/`) and those of `scenes/<id>.py`
+(`assets/room-<id>/`). At run time each is textured geometry only (`MeshBasicMaterial`), loaded by `src/room.js`. The
+list the player chooses from is `src/scenes.js`; `test/room.test.mjs` checks that every scene in it is complete.
 
 ## Make it again
 
@@ -16,6 +17,18 @@ sh tools/room/run-bake.sh $B $W/room.blend $W/bake 144                          
 $B -b --factory-startup -P tools/room/finish.py -- --work $W/bake [--exposure 1.6]    # tone curve, 4096 and 2048 PNG
 node tools/room/pack.mjs $W/bake assets/room                                          # WebP, room.bin, room.json
 ```
+
+The same for another scene, with everything it needs listed in `scenes/<id>.json`:
+
+```sh
+node tools/room/get.mjs $A <id>
+$B -b --factory-startup -P tools/room/scenes/<id>.py -- --assets $A --out $W/room.blend
+# ... preview, run-bake, finish as above ...
+node tools/room/pack.mjs $W/bake assets/room-<id>
+node_modules/.bin/electron scripts/make-previews.cjs scene      # its picture in the collection
+```
+
+A new one starts from `base.py`, which says what a scene must contain; add it to `src/scenes.js`.
 
 One atlas alone: `... -P tools/room/bake.py -- --atlas props --out $W/bake --size 4096 --samples 144`.
 `--geometry-only 1` rewrites the meshes without baking. The unwrap is packed anew each time, so geometry and picture of
@@ -34,8 +47,11 @@ and q94 (2048).
 |---|---|
 | `lib.py` | geometry, materials, lamps, asset import. Authored in game coordinates |
 | `art.py` | rug, wall covering, paintings, bottle labels, all generated |
-| `build.py` | the room itself; sets each object's atlas and its phone decimation |
+| `base.py` | what the scenes share: sizes, floor, sky, the stand-ins for table and lamp, saving |
+| `scenes/` | one file for each further scene, its downloads and their authors |
+| `build.py` | the club; sets each object's atlas and its phone decimation |
 | `preview.py` | Cycles pictures from the game's cameras |
+| `backs.py` | finds faces seen from behind: holes in the game, though Blender shows them. Run it before baking |
 | `bake.py` | unwrap, bake, denoise, export the meshes of one atlas |
 | `env.py` | reflection panorama |
 | `finish.py`, `common.py` | tone curve, dither, downscale |
@@ -47,11 +63,15 @@ and q94 (2048).
 (Float32 xyz, game metres), `uv: [byteOffset, vertices]` (Uint16 normalised, **v = 0 is the top row of the picture**, so
 textures keep `flipY = false`), `index: [byteOffset, indices, 16|32]`. `env.bin`: 1024 x 512 RGB9E5, rows bottom to top,
 linear light with the exposure applied. `floor: { atlas, reflection, width, height }` names the floor atlas and `refl.bin`
+(optional there: `box`, two corners of the space the floor mirrors, and `gloss`, 1 = the club's boards, 0 = no shine)
 (256 x 128 RGB9E5, same convention, blurred, without the pendant). The loader returns each halo with `alpha` = `strength`,
 which is the name the game's `setRoom` reads.
 
 ## Decisions
 
+- Phones get a lighter mesh on the same unwrap: small loose parts (signs, labels) are kept whole, leaves and solid things are
+  thinned out apart from each other (`lighten` in `lib.py`). The aim is 70k triangles; the scenes came out at 77k to 103k.
+- A painted sky is welded (`weld` in `base.py`) and packed with a gap of 12 pixels, or its joints show as vertical lines.
 - Five atlases (floor, wains, walls, stage, props): the eye-height panelling has one to itself.
 - Light is baked as seen from (0, 0.55, 0). Reflections on wood, brass, glass and the mirror are right for someone at the
   table, less so far from it. The floor is the exception: it is baked diffuse only, and `room.js` mirrors the view ray in

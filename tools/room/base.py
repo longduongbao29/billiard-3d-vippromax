@@ -28,6 +28,12 @@ FY = -0.8                      # the floor; the cloth is y = 0
 K24, K27, K30, K40 = (1.0, 0.36, 0.09), (1.0, 0.47, 0.17), (1.0, 0.58, 0.28), (1.0, 0.78, 0.58)
 
 HALOS = []
+def weld(o):
+    """Joins faces made side by side. For a painted sky: cut into loose faces, every joint is an edge in the atlas and shows as a line."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.to_mesh(o.data); bm.free()
+    return o
+
 def halo(p, size, color, strength):
     """A soft glow the game draws over a lamp. size in metres, color '#rrggbb', strength 0.15 .. 0.55."""
     HALOS.append(dict(x=round(p[0], 3), y=round(p[1], 3), z=round(p[2], 3), size=size, color=color, strength=strength))

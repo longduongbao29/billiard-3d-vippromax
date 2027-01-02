@@ -5,7 +5,7 @@ import bpy, os, sys, math, json, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
-from lib import G, only, decimate, join
+from lib import G, THIN, only, lighten, join
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 opt = dict(zip(argv[::2], argv[1::2]))
@@ -33,31 +33,48 @@ if not objs: raise SystemExit('nothing in atlas ' + name)
 for o in objs:
     o.data.uv_layers.active = o.data.uv_layers['bake']
 only(objs)
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.context.scene.tool_settings.use_uv_select_sync = False
-bpy.ops.uv.select_all(action='SELECT')
-bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=True, rotate_method='ANY', scale=True, margin_method='ADD', margin=3.0 / 4096, shape_method='CONVEX')
-bpy.ops.object.mode_set(mode='OBJECT')
-say('packed', len(objs), 'objects')
-a2 = a3 = 0.0
+# ADD counts in the layout's own metres, so it leaves next to no gap. That does no harm among furniture, but the joints of a
+# painted sky showed as lines: there the gap is a true 12 pixels of the picture.
+margin = dict(margin_method='FRACTION', margin=12.0 / 4096) if name == 'stage' else dict(margin_method='ADD', margin=3.0 / 4096)
+first = {}
 for o in objs:
-    bk = o.data.uv_layers['bake'].data
-    for p in o.data.polygons:
-        q = [bk[i].uv for i in p.loop_indices]
-        a2 += abs(sum(q[i].x * q[(i + 1) % len(q)].y - q[(i + 1) % len(q)].x * q[i].y for i in range(len(q)))) / 2
-        a3 += p.area
+    first[o.name] = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers['bake'].data.foreach_get('uv', first[o.name])
+def pack(rotation):
+    for o in objs: o.data.uv_layers['bake'].data.foreach_set('uv', first[o.name])
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=True, rotate_method=rotation, scale=True, **margin, shape_method='CONVEX')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    a2 = a3 = 0.0
+    for o in objs:
+        bk = o.data.uv_layers['bake'].data
+        for p in o.data.polygons:
+            q = [bk[i].uv for i in p.loop_indices]
+            a2 += abs(sum(q[i].x * q[(i + 1) % len(q)].y - q[(i + 1) % len(q)].x * q[i].y for i in range(len(q)))) / 2
+            a3 += p.area
+    return a2, a3
+a2, a3 = pack('ANY')
+if a2 < 0.5:        # seen once: the packer gave up on free angles and laid everything in one row, 4% of the picture
+    say('uv fill %.0f%%, packed again with right angles' % (a2 * 100)); a2, a3 = pack('CARDINAL')
+if a2 < 0.5: raise SystemExit('BAKE %s: most of the picture would be empty' % name)
+say('packed', len(objs), 'objects')
 say('uv fill %.0f%%, mean %.0f px/m' % (a2 * 100, math.sqrt(a2 * SIZE * SIZE / a3)))
 
 # ---- the phone copies share the unwrap
+def phone(o):
+    r = float(o.get('lo', 1.0))
+    if o['atlas'] == 'props': r = 1.35135 if o.name.startswith('palm') else r * 0.85
+    return r if r >= 0.999 else r * 0.74
+def tris(o): return sum((len(p.vertices) - 2) * (2 if o.data.materials and o.data.materials[p.material_index].name.startswith(THIN) else 1) for p in o.data.polygons)
+all_ = [o for o in scene.objects if o.type == 'MESH' and o.get('atlas') and not o.get('keep')]
+# a scene that needs less than a phone can take (70k triangles in all) is thinned out less
+spare = max(1.0, 70000 / max(1, sum(tris(o) * min(1, phone(o)) for o in all_)))
 lows = []
 for o in objs:
     # foliage keeps all its blades on the phone (decimating a leaflet removes it); the rest of the furniture pays for that
-    if name == 'props': o['lo'] = 1.35135 if o.name.startswith('palm') else float(o.get('lo', 1.0)) * 0.85
     c = o.copy(); c.data = o.data.copy(); scene.collection.objects.link(c)
-    r = float(o.get('lo', 1.0))
-    if r < 0.999: r *= 0.74        # the phone's budget: 60k triangles for the whole room
-    if r < 0.999: decimate(c, r)
-    lows.append(c)
+    lows += lighten(c, phone(o) * spare)
 
 def export(ob, tag):
     me = ob.data; me.calc_loop_triangles()
@@ -74,7 +91,7 @@ def export(ob, tag):
     order = np.argsort(first); rank = np.empty_like(order); rank[order] = np.arange(len(order))   # first-use order, kind to the vertex cache
     uniq = uniq[order]; idx = rank[inv.reshape(-1)].astype(np.uint32)
     # leaves and lampshades are single sheets seen from both sides: the same triangles once more, wound the other way
-    thin = np.array([m.name.startswith(('leaf', 'shade')) for m in me.materials])
+    thin = np.array([m.name.startswith(THIN) for m in me.materials])
     mi = np.empty(len(me.loop_triangles), np.int32); me.loop_triangles.foreach_get('material_index', mi)
     back = idx.reshape(-1, 3)[thin[mi]][:, ::-1]
     idx = np.concatenate([idx, back.reshape(-1)]).astype(np.uint32)
@@ -113,7 +130,7 @@ only([hi])
 # The floor keeps only its diffuse light: what the polish mirrors moves with the eye, so src/room.js draws that part.
 passes = {'EMIT', 'DIRECT', 'INDIRECT', 'DIFFUSE', 'COLOR'} if name == 'floor' else {'EMIT', 'DIRECT', 'INDIRECT', 'COLOR', 'DIFFUSE', 'GLOSSY', 'TRANSMISSION'}
 bpy.ops.object.bake(type='COMBINED', pass_filter=passes, margin=16, use_clear=True)
-say('baked')
+say('baked', 'peak memory %.1f GB' % peak_gb())
 
 # ---- denoise in a scene of its own
 s2 = bpy.data.scenes.new('dn')

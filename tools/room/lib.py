@@ -268,6 +268,41 @@ def decimate(o, ratio):
     m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = ratio; m.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=m.name)
 
+THIN = ('leaf', 'shade')           # material names of single sheets that are seen from both sides
+
+def lighten(o, ratio, whole=24):
+    """The phone copy of o with about ratio of its triangles; gives back the pieces it was cut into.
+    Simplified in one go, everything joined into one object pays for the finest of it: among leaves the pot became a spike, and a
+    signboard of two triangles vanished. So loose parts of up to `whole` triangles stay as they are, and leaves and the rest are
+    reduced apart from each other, the rest more gently."""
+    if ratio >= 0.999: return [o]
+    me = o.data; n = len(me.vertices); up = list(range(n))
+    def root(i):
+        while up[i] != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for e in me.edges:
+        a, b = root(e.vertices[0]), root(e.vertices[1])
+        if a != b: up[a] = b
+    thin = [bool(m) and m.name.startswith(THIN) for m in me.materials] or [False]
+    size = {}
+    for p in me.polygons: r = root(p.vertices[0]); size[r] = size.get(r, 0) + len(p.vertices) - 2
+    kind = [1 if thin[p.material_index] else 0 if size[root(p.vertices[0])] <= whole else 2 for p in me.polygons]
+    count = [0, 0, 0]
+    for p, k in zip(me.polygons, kind): count[k] += len(p.vertices) - 2
+    left = ratio * sum(count) - count[0]
+    solid = min(1.0, max(0.4, 1.5 * left / max(1, count[1] + count[2])))
+    leaf = min(1.0, max(0.25, (left - solid * count[2]) / max(1, count[1])))
+    out = []
+    for k, r in ((0, 1.0), (1, leaf), (2, solid)):
+        if not count[k]: continue
+        c = o.copy(); c.data = me.copy(); bpy.context.scene.collection.objects.link(c)
+        bm = bmesh.new(); bm.from_mesh(c.data); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i, q in enumerate(kind) if q != k], context='FACES')
+        bm.to_mesh(c.data); bm.free()
+        decimate(c, r); out.append(c)
+    bpy.data.objects.remove(o)
+    return out
+
 def join(objs, name):
     only(objs)
     if len(objs) > 1: bpy.ops.object.join()
