@@ -55,6 +55,6 @@ test('jump over the network: kept, checked, and not needed from an older version
   for (const jump of [2, -1, 'x', null, NaN]) assert.equal(readShot({ ...s, jump }), null);
 });
 test('every cue, ball set and table has its pictures', () => {
-  const want = [['cue', CUES, [900, 300]], ['balls', BALL_SETS, [960, 360]], ['table', TABLE_STYLES, [960, 360]]].flatMap(([k, l, w]) => l.flatMap((x) => w.map((n) => `${k}-${x.id}-${n}.webp`)));
+  const want = [['cue', CUES, [1800, 600]], ['balls', BALL_SETS, [1800, 720]], ['table', TABLE_STYLES, [1600, 720]]].flatMap(([k, l, w]) => l.flatMap((x) => w.map((n) => `${k}-${x.id}-${n}.webp`)));
   assert.deepEqual(readdirSync(new URL('../assets/looks', import.meta.url)).sort(), want.sort());
 });

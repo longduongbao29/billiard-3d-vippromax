@@ -1714,11 +1714,13 @@ export function createScene(container, opts = {}) {
   const dressed = [];                // what each material shows: 'set|kind'
   let seenDirty = true;              // the balls' picture of each other needs making again
   let set = null, cueSwapped = false;
-  function dressBalls() {
+  /** most: how many to paint at the most; true = all of them are done. */
+  function dressBalls(most = Infinity) {
     const plain = TABLE.kind === 'carom', key = `${set.id}|${plain}`;
     for (let id = 0; id < (plain ? 3 : NBALLS); id++) {
       const mat = ballMats[id];
       if (dressed[id] === key) continue;
+      if (most-- <= 0) return false;
       dressed[id] = key;
       const own = plain ? caromColor(id, set) : set.colors[id > 8 ? id - 8 : id], stripe = !plain && id >= 9;
       mat.userData.paint = { color: new THREE.Color(own), edge: stripe ? 0.72 : 2 };   // stripe: body beyond that height of the ball's axis
@@ -1732,13 +1734,17 @@ export function createScene(container, opts = {}) {
       if (!opts.compact) mat.roughness = metal ? 0.4 : 0.3;
       if (first) mat.needsUpdate = true;
     }
+    return true;
   }
-  function setBallSet(id) {
+  /** gently: one ball at a time, for a choice made in the menu. All at once stop the picture for half a second. */
+  function setBallSet(id, gently = false) {
     const next = ballSet(id);
     if (next === set) return;
     set = next;
     setCurrentSet(set);
-    dressBalls();
+    if (!gently) { dressBalls(); return; }
+    const go = () => { if (set !== next) return; fresh = 3; if (!dressBalls(1)) setTimeout(go, 24); };
+    setTimeout(go, 60);
   }
   /** Three-cushion: ball 0 is always the shooter's. on = the yellow ball's owner is at the table. */
   function swapCueBall(on) {

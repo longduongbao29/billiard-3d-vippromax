@@ -22,7 +22,8 @@
   linear-gradient(90deg, rgba(8, 10, 12, .96) 0, rgba(8, 10, 12, .84) 300px, rgba(8, 10, 12, .52) 520px, rgba(8, 10, 12, .16) 760px, transparent 960px),
   radial-gradient(70% 65% at 100% 100%, rgba(8, 10, 12, .8), transparent 70%),
   linear-gradient(0deg, rgba(8, 10, 12, .4), transparent 30%); }
-.mn-root::after { background: linear-gradient(105deg, rgba(9, 11, 14, .97), rgba(12, 15, 18, .92) 55%, rgba(12, 15, 18, .84)); }
+/* pages: smoked, not blacked out, so the club room is felt. Darkest where the words start, lightest on the far side. */
+.mn-root::after { background: linear-gradient(0deg, rgba(8, 10, 12, .35), transparent 30%), linear-gradient(105deg, rgba(8, 10, 12, .88) 0, rgba(9, 11, 14, .8) 48%, rgba(12, 15, 18, .6)); }
 .mn-root[data-page="home"]::before, .mn-root:not([data-page="home"])::after { opacity: 1; animation: mn-fade 400ms ease; }
 
 .mn-page { position: absolute; inset: 0; display: flex; z-index: 1;
@@ -100,6 +101,8 @@
 .mn-root .mn-seg .mn-choice:hover, .mn-root .mn-seg .mn-choice[aria-checked="true"] { color: var(--ink); }
 .mn-seg .mn-choice::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; background: var(--accent); transform: scaleX(0); transition: transform 200ms ease; }
 .mn-seg .mn-choice[aria-checked="true"]::after { transform: none; }
+/* the words of a row of choices start on the page's left edge, not one button padding inside it */
+.mn-sub .mn-body > .mn-seg, .mn-setup .mn-seg { margin-left: -14px; }
 
 /* play: three tall panels, the drawing large and cut by the edges */
 .mn-p-play .mn-body { gap: 14px; }
@@ -138,8 +141,7 @@
 .mn-setup { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 32px; }
 .mn-block { display: flex; flex-direction: column; }
 .mn-block h2 { margin-bottom: 0; }
-.mn-setup h2 { font-size: 13px; font-weight: 500; color: var(--dim); padding-left: 14px; }
-.mn-setup .mn-block .mn-seg { margin-left: 0; }
+.mn-setup h2 { font-size: 13px; font-weight: 500; color: var(--dim); }
 .mn-names { display: flex; flex-wrap: wrap; gap: 16px; }
 .mn-field { display: flex; flex-direction: column; font-weight: 500; font-size: 13px; color: var(--dim); }
 .mn-root .mn-field input { width: 180px; min-height: 42px; padding: 4px 2px; font-size: 16px; color: var(--ink); background: transparent; border: 0;
@@ -158,32 +160,39 @@
 .mn-p-cues .mn-body, .mn-p-tips .mn-body { overflow: hidden; }
 .mn-split { flex: 1 1 0 !important; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); gap: 28px; }
 
-/* cues */
-.mn-p-cues .mn-split { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-.mn-preview { display: flex; flex-direction: column; justify-content: safe center; gap: 8px; min-width: 0; overflow: hidden auto; }
+/* collection: a large picture, and cards that keep each name with its picture */
+.mn-p-cues .mn-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.mn-p-cues .mn-split.mn-of-table { grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); }
+.mn-preview { display: flex; flex-direction: column; justify-content: safe center; gap: 8px; min-width: 0; min-height: 0; overflow: hidden auto; }
 .mn-preview h2 { font-size: 30px; font-weight: 300; margin: 0; }
-.mn-cue-img { width: 100%; aspect-ratio: 900 / 160; object-fit: contain; flex: none; padding: 18px 0;
-  background: radial-gradient(50% 50% at center, rgba(255, 255, 255, .11), transparent 100%); }
+/* no padding: with an aspect ratio it would shrink the picture inside, not add room around it */
+.mn-cue-img { width: 100%; aspect-ratio: 900 / 200; object-fit: contain; flex: none; background: radial-gradient(50% 50% at center, rgba(255, 255, 255, .13), transparent 100%); }
 .mn-cue-img:not([src]) { visibility: hidden; }
-.mn-cue-img.mn-of-table { aspect-ratio: 16 / 9; padding: 0; background: none; border-radius: 6px; max-height: 62%; object-fit: cover; }
 .mn-cue-img.mn-of-balls { aspect-ratio: 4 / 1; }
+.mn-cue-img.mn-of-table { aspect-ratio: 16 / 9; background: none; border-radius: 6px; max-height: 66%; object-fit: cover; }
 .mn-shelf { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; }
 .mn-note { font-size: 12.5px; }
 .mn-cuelist { min-height: 0; overflow: hidden auto; padding: 4px; }
-.mn-cues { display: grid; }
-.mn-cues .mn-choice { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 10px 14px; text-align: left;
-  background: transparent; border: 0; border-bottom: 1px solid var(--line); }
-.mn-cues .mn-choice::before, .mn-list .mn-choice::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--accent);
-  transform: scaleY(0); transition: transform 200ms ease; }
-.mn-cues .mn-choice[aria-checked="true"]::before, .mn-list .mn-choice[aria-checked="true"]::before { transform: none; }
-.mn-cues .mn-choice:hover { background: linear-gradient(90deg, rgba(255, 255, 255, .06), transparent); }
-.mn-cues .mn-choice[aria-checked="true"] { background: linear-gradient(90deg, var(--accent-soft), transparent); }
-.mn-cues img { grid-column: 1 / -1; width: 100%; height: 44px; object-fit: contain; }
-.mn-cues.mn-of-balls img { height: 58px; }
-.mn-cues.mn-of-table img { height: 104px; object-fit: cover; border-radius: 4px; }
+.mn-cues { display: grid; gap: 8px; }
+.mn-cues .mn-choice { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: center; gap: 4px 8px; min-width: 0; padding: 8px 12px 10px; text-align: left;
+  background: rgba(255, 255, 255, .05); border: 0; border-radius: var(--r-sm); }
+.mn-cues .mn-choice::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transition: transform 220ms ease; }
+.mn-cues .mn-choice:hover { background: rgba(255, 255, 255, .09); }
+.mn-cues .mn-choice[aria-checked="true"] { background: var(--accent-soft); }
+.mn-cues .mn-choice[aria-checked="true"]::after { transform: none; }
+.mn-cues img { grid-column: 1 / -1; width: 100%; aspect-ratio: 300 / 54; object-fit: contain; }
+.mn-cues.mn-of-balls img { aspect-ratio: 5 / 1; }
+.mn-cues.mn-of-table img { aspect-ratio: 12 / 5; object-fit: cover; border-radius: 4px; }
 .mn-cues img:not([src]) { visibility: hidden; }
 .mn-mark { font-size: 12px; color: var(--accent); visibility: hidden; }
 .mn-choice[aria-checked="true"] .mn-mark { visibility: visible; }
+/* room to spare: cues and balls are wide and flat, so the chosen one takes the whole width and the cards go under it */
+@media (min-width: 900px) and (min-height: 641px) {
+  html:not(.compact) .mn-p-cues .mn-split:not(.mn-of-table) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+  html:not(.compact) .mn-split:not(.mn-of-table) .mn-preview { gap: 2px; overflow: hidden; }
+  html:not(.compact) .mn-split:not(.mn-of-table) .mn-cue-img { max-height: 24vh; margin-bottom: 4px; }
+  html:not(.compact) .mn-split:not(.mn-of-table) .mn-cues { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
 
 /* tips */
 .mn-p-tips .mn-split { grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); }
@@ -191,6 +200,9 @@
 .mn-list .mn-choice { position: relative; flex: none; min-height: 42px; padding: 8px 14px; text-align: left; background: transparent; border: 0; }
 .mn-root .mn-list .mn-choice { color: var(--dim); }
 .mn-root .mn-list .mn-choice:hover, .mn-root .mn-list .mn-choice[aria-checked="true"] { color: var(--ink); }
+.mn-list .mn-choice::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--accent); transform: scaleY(0); transition: transform 200ms ease; }
+.mn-list .mn-choice[aria-checked="true"]::before { transform: none; }
+.mn-list .mn-choice:hover { background: rgba(255, 255, 255, .05); }
 .mn-list .mn-choice[aria-checked="true"] { background: linear-gradient(90deg, var(--accent-soft), transparent); }
 .mn-detail { overflow: hidden auto; min-height: 0; padding-right: 8px; }
 .mn-detail .mn-swap { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 640px; }
@@ -204,12 +216,13 @@
 .mn-credit:empty, .mn-picture > .mn-fig ~ .mn-credit { display: none; }
 .mn-detail .mn-primary { margin-top: 4px; }
 
-/* rules */
-.mn-rules { max-width: 68ch; }
-.mn-summary { font-size: 21px; font-weight: 300; padding-left: 16px; border-left: 3px solid var(--accent); }
-.mn-rules section { margin-top: 20px; }
+/* rules: two columns where there is room, each still a comfortable line */
+.mn-rules .mn-swap { columns: 2 420px; column-gap: 56px; }
+.mn-summary { column-span: all; max-width: 60ch; margin-bottom: 18px !important; font-size: 21px; font-weight: 300; padding-left: 16px; border-left: 3px solid var(--accent); }
+.mn-rules section { break-inside: avoid; padding-bottom: 20px; max-width: 68ch; }
 .mn-rules ul { padding-left: 20px; }
 .mn-rules li { margin-bottom: 5px; }
+.compact .mn-rules .mn-swap { columns: auto; }
 
 /* settings */
 .mn-p-settings .mn-body { overflow: hidden; padding-bottom: 0; }
@@ -349,6 +362,7 @@
   .mn-root .mn-start { min-height: 44px; font-size: 16px; }
   .mn-rooms { gap: 14px; }
   .mn-preview h2 { font-size: 22px; }
+  .mn-preview { gap: 5px; }
   .mn-detail h2 { font-size: 21px; }
   .mn-detail .mn-fig { max-width: 300px; }
   .mn-pic { max-height: 58vh; }
@@ -399,7 +413,9 @@
 .mn-closing .mn-lobby { background: none; }
 .compact .mn-games { gap: 5px; }
 .compact .mn-games .mn-choice, .compact .mn-opps button { border-radius: 3px; }
-.compact .mn-games .mn-desc { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.compact .mn-games .mn-desc { font-size: 11.5px; max-width: 100%; }
+/* narrow phones wrap some of these onto two lines: all get the room of two, so the names stay level */
+@media (max-width: 800px) { .compact .mn-games .mn-desc { min-height: 2.6em; } }
 /* the one button that starts something: the same warm plate as at the table */
 .mn-root .mn-start { justify-content: flex-start; color: #fff; border-radius: 3px; background: linear-gradient(90deg, #7c2417, #5b1912); box-shadow: inset 4px 0 0 #f2c65a; }
 .mn-start .ic { color: #f2c65a; }
@@ -415,8 +431,15 @@
   .mn-root .mn-phases .mn-shot { position: relative; inset: auto; min-width: 0; min-height: 0; height: 100%; }
 }
 
-/* slim scrollbars: the default ones are wider than the gaps between cards */
-.mn-root, .mn-root * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+/* Scrollbars: slim, round, no arrows, faint until the area is under the pointer. The standard scrollbar-width and
+   -color must stay unset here, or Chromium ignores these and draws the Windows bar. Fingers need no bar at all. */
+html:not(.touch) .mn-root ::-webkit-scrollbar { width: 6px; height: 6px; }
+html:not(.touch) .mn-root ::-webkit-scrollbar-button { display: none; }
+html:not(.touch) .mn-root ::-webkit-scrollbar-track, html:not(.touch) .mn-root ::-webkit-scrollbar-corner { background: transparent; }
+html:not(.touch) .mn-root ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .08); border-radius: 3px; }
+html:not(.touch) .mn-root :hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .22); }
+html:not(.touch) .mn-root ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .36); }
+.touch .mn-root * { scrollbar-width: none; }
 
 /* play: match or fun; keyboard shortcuts */
 .mn-modes .mn-choice { font-size: 17px; font-weight: 600; }

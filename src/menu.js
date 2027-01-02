@@ -18,7 +18,7 @@ const FUN = [
 const GAMES = [
   { id: '8ball', name: '8 bi', desc: 'Trơn đấu sọc, bi 8 chốt ván' },
   { id: '9ball', name: '9 bi', desc: 'Đánh theo thứ tự, ăn bi 9 là thắng' },
-  { id: '3cushion', name: '3 băng', desc: 'Bàn không lỗ, đủ ba băng mới có điểm' },
+  { id: '3cushion', name: '3 băng', desc: 'Không lỗ, đủ ba băng mới có điểm' },
   { id: 'free', name: 'Bàn tự do', desc: 'Một mình, không tính luật' },
 ];
 const OPPONENTS = [
@@ -470,9 +470,9 @@ export function createMenu(host, api) {
   // ---------------------------------------------------------------- collection: cues, balls, tables
   // big, small: size of the large picture and of the ones in the list
   const SHELVES = {
-    cue: { tab: 'Gậy', items: () => api.cues, get: () => api.getCue(), set: (id) => api.setCue(id), big: [900, 160], small: [300, 54], note: 'Gậy chỉ đổi hình dáng, không đổi cách bi chạy.' },
-    balls: { tab: 'Bi', items: () => api.looks.balls, big: [960, 240], small: [360, 72], note: 'Màu theo số giữ nguyên họ màu. Bàn 3 băng lấy màu trắng, vàng, đỏ của bộ này.' },
-    table: { tab: 'Bàn', items: () => api.looks.tables, big: [960, 540], small: [360, 150], note: 'Dùng cho cả bàn lỗ lẫn bàn 3 băng, không đổi cách bi chạy.' },
+    cue: { tab: 'Gậy', items: () => api.cues, get: () => api.getCue(), set: (id) => api.setCue(id), big: [1800, 320], small: [600, 108], note: 'Gậy chỉ đổi hình dáng, không đổi cách bi chạy.' },
+    balls: { tab: 'Bi', items: () => api.looks.balls, big: [1800, 450], small: [720, 144], note: 'Màu theo số giữ nguyên họ màu. Bàn 3 băng lấy màu trắng, vàng, đỏ của bộ này.' },
+    table: { tab: 'Bàn', items: () => api.looks.tables, big: [1600, 900], small: [720, 300], note: 'Dùng cho cả bàn lỗ lẫn bàn 3 băng, không đổi cách bi chạy.' },
   };
   for (const k of ['balls', 'table']) Object.assign(SHELVES[k], { get: () => api.looks.get(k), set: (id) => api.looks.set(k, id) });
   let shelf = 'cue';
@@ -499,7 +499,7 @@ export function createMenu(host, api) {
         [h('img', { alt: '', 'data-look': c.id, src: picture(shelf, c.id, S.small) }), h('span', { class: 'mn-name' }, c.name), h('span', { class: 'mn-mark' }, 'Đang dùng')]);
       stagger(group.children);
       paint();
-      hold.replaceChildren(h('div', { class: 'mn-split' },
+      hold.replaceChildren(h('div', { class: `mn-split mn-of-${shelf}` },
         h('div', { class: 'mn-preview' }, big, name, desc, h('p', { class: 'mn-dim mn-note' }, S.note)),
         h('div', { class: 'mn-cuelist' }, group)));
     };

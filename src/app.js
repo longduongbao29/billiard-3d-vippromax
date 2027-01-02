@@ -1406,6 +1406,7 @@ function entrance() {
 stage.addEventListener('pointerdown', () => { if (hudTimer) { clearTimeout(hudTimer); hudTimer = 0; ui.setHudVisible?.(true, { animate: true }); } }, true);
 let activity = null;                              // label of what the menu can go back to; null right after launch
 let menuCam = 'stand';
+let cueTimer = 0;                                 // making a cue takes a tenth of a second: the page shows the choice first
 let cueId = (() => { try { const c = localStorage.getItem('bt.cue'); if (CUES.some((x) => x.id === c)) return c; } catch { /* ignore */ } return CUES[0].id; })();
 scene.setCueStyle(cueId);
 // the force slot shows the cue in hand: its picture stood on end, tip up
@@ -1427,16 +1428,16 @@ const looks = {
   tables: TABLE_STYLES, balls: BALL_SETS,
   current: { table: TABLE_STYLES[0].id, balls: BALL_SETS[0].id },
   get: (kind) => looks.current[kind],
-  set(kind, id) {
+  set(kind, id, gently = true) {
     const it = kind === 'table' ? tableStyle(id) : ballSet(id);
     looks.current[kind] = it.id;
-    if (kind === 'table') scene.setTableStyle(it.id); else scene.setBallSet(it.id);
+    if (kind === 'table') scene.setTableStyle(it.id); else scene.setBallSet(it.id, gently);
     guideDirty = true;
     try { localStorage.setItem(`bt.${kind}`, it.id); } catch { /* ignore */ }
   },
   preview: (kind, id, w, h) => scene.renderLookPreview(kind, id, w, h),
 };
-for (const kind of ['table', 'balls']) { let id = null; try { id = localStorage.getItem(`bt.${kind}`); } catch { /* ignore */ } if (id) looks.set(kind, id); }
+for (const kind of ['table', 'balls']) { let id = null; try { id = localStorage.getItem(`bt.${kind}`); } catch { /* ignore */ } if (id) looks.set(kind, id, false); }
 
 /** Cues, balls and tables in the middle of a game: the page leads straight back to the table. */
 function openLooks() { openMenu('cues', closeMenu); }
@@ -1551,7 +1552,7 @@ const menu = createMenu(appEl, {
   canResume: () => (activity ? { label: activity } : null),
   cues: CUES,
   getCue: () => cueId,
-  setCue: (id) => { cueId = id; scene.setCueStyle(id); drawPowerCue(); try { localStorage.setItem('bt.cue', id); } catch { /* ignore */ } },
+  setCue: (id) => { cueId = id; clearTimeout(cueTimer); cueTimer = setTimeout(() => { scene.setCueStyle(id); cueTimer = setTimeout(drawPowerCue, 120); }, 60); try { localStorage.setItem('bt.cue', id); } catch { /* ignore */ } },
   cuePreview: (id, w, h) => scene.renderCuePreview(id, w, h),
   looks,
   keys,
