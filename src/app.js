@@ -22,6 +22,7 @@ import { createOnline } from './online.js';
 import { createViewEditor } from './view-editor.js';
 import { createEmotes } from './emotes.js';
 import { readFirst, readLater } from './preload.js';
+import { loadRoom, uploadRoom } from './room.js';
 import { CUES } from './cues.js';
 
 // ------------------------------------------------------------------ constants & helpers
@@ -1569,8 +1570,29 @@ const menu = createMenu(appEl, {
   progress: () => ({ ...tutorial.progress(), ...matchStats() }),
 });
 openMenu();
+
+// ---- the path-traced club (assets/room) takes the place of the built one, which stays if it cannot be read
+let club = null, clubRun = 0, booting = true;
+async function bringClub() {
+  const run = ++clubRun;
+  const small = compactGfx || quality === 'lite' || scene.renderer.capabilities.maxTextureSize < 4096;
+  const next = await loadRoom({ compact: small, weak: weakDevice, maxAnisotropy: scene.renderer.capabilities.getMaxAnisotropy() });
+  await uploadRoom(scene.renderer, next);
+  // a slow phone gets it after the start cover has gone: then not in the middle of a game
+  while (!booting && !menu.isOpen() && run === clubRun) await new Promise((r) => setTimeout(r, 500));
+  if (run !== clubRun) { next.dispose(); return; }
+  scene.setRoom(next);
+  club?.dispose();
+  club = next;
+}
+const clubReady = bringClub().catch((e) => console.warn('room', e));
+// its pictures are not kept in memory, so they are read anew when the system has taken the GPU away for a while
+canvas.addEventListener('webglcontextrestored', () => { booting = true; bringClub().catch((e) => console.warn('room', e)).finally(() => { booting = false; }); });
+
 // the start cover goes when the first pages can be shown whole; what comes later is prepared while the menu stands still
-readFirst((k) => window.bootStep?.(k * 0.85)).then(() => {
+const roomOrLate = Promise.race([clubReady, new Promise((r) => setTimeout(r, 6000))]);
+Promise.all([readFirst((k) => window.bootStep?.(k * 0.7)), roomOrLate]).then(() => {
+  booting = false;
   try { scene.warmUp(); scene.render(); } catch (e) { console.warn('warm-up', e); }
   window.bootStep?.(1);
   window.bootDone?.();
