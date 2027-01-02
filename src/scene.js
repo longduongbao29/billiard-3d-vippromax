@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BALL_R as R, TABLE } from './physics.js';
 import { CUES } from './cues.js';
+import { OVERHEAD } from './camera.js';
 import { ballColor, tableStyle, ballSet, setCurrentSet, setSwapped, caromColor } from './looks.js';
 import { loadPicture, picTexture, flatTexture, clothShader, railUniforms, setRailColours, railShader, tableSeen, ballUniforms, ballShader } from './materials.js';
 export { ballColor };
@@ -1392,6 +1393,7 @@ export function createScene(container, opts = {}) {
 
   // lamp (visual only): a slim linear pendant with brass trim
   const lamp = new THREE.Group();
+  let lampOn = true;
   {
     const body = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.45, metalness: 0.6 });
     const brass = new THREE.MeshStandardMaterial({ color: 0xb8904a, roughness: 0.3, metalness: 0.9 });
@@ -2627,6 +2629,8 @@ export function createScene(container, opts = {}) {
   function dressAir() {
     const tele = camera.fov < 20, y = camera.position.y;
     const above = 1 - Math.min(1, Math.max(0, (y - 1.05) / 0.85));
+    // seen from over it the lamp hides the table: on the way down from 'top' it comes back only once the eye has passed it
+    lamp.visible = lampOn && y < OVERHEAD;
     // the down-the-line view reads silhouettes: give it a plain backdrop instead of furniture magnified behind the balls
     const plain = camera.fov < 12;
     room.visible = !plain;
@@ -2634,7 +2638,7 @@ export function createScene(container, opts = {}) {
     air.sprites.visible = !tele && !economy;
     air.u.uBokeh.value = mood.bokeh;
     // the shaft of light and its dust are layers over the whole table: phones keep them for the menu, where they can be seen
-    air.cone.visible = !tele && lamp.visible && above > 0.01 && !economy && !(opts.compact && moodName === 'play');
+    air.cone.visible = !tele && lampOn && above > 0.01 && !economy && !(opts.compact && moodName === 'play');
     air.dust.visible = air.cone.visible;
     air.u.uHaze.value = mood.haze;
     air.u.uCone.value = mood.cone * above;
@@ -2746,7 +2750,7 @@ export function createScene(container, opts = {}) {
 
   return {
     renderer, scene, camera, ballMeshes,
-    setLampVisible(v) { lamp.visible = v; },
+    setLampVisible(v) { lampOn = v; },
     warmUp, compiled, setRoom, plainRoom, setMood, setEffects, setEconomy, setFade, playRackIn, stopRackIn, pulsePocket, showHand, showGuard, gust, shock,
     get rackInActive() { return !!rack; },
     /** Something drawn here is still running, although neither the balls nor the camera move. */

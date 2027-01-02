@@ -34,6 +34,16 @@ const pickView = ({ h, dist, look }) => ({ h, dist, look });
 export const VIEW_DEFAULTS = { stand: pickView(PRESET.stand), stance: pickView(PRESET.stance) };
 const FREE_DEFAULT = { pos: new THREE.Vector3(0, 1.25, 1.75), target: new THREE.Vector3(0, 0, 0) };
 const TRANS_TIME = 0.6;
+/** Nothing above this height (m) is in the picture when looking down: the lamp (1.7) and the beams of the ceilings. */
+export const OVERHEAD = 1.6;
+/** Near plane for an eye above that: a small or square screen needs the eye over the beams to see the whole table. Less so the
+ *  flatter the look, so that it never reaches what stands on the table. */
+export function nearOverhead(pos, target) {
+  const up = pos.y - OVERHEAD;
+  if (up <= 0) return BASE_NEAR;
+  const down = (pos.y - target.y) / Math.hypot(pos.x - target.x, pos.y - target.y, pos.z - target.z);
+  return Math.max(BASE_NEAR, up * clamp(down, 0, 1));
+}
 const LOOK_LOW = 0.12, LOOK_TOP = 1.3;   // how flat and how steep lookBy() may get, rad; its eye stays 20 cm below the lamp (1.7 m)
 
 // ---- attract: a loop of slow shots, each [seconds, fov, from, to, look from, look to]. 'cue' shots are written in the frame of
@@ -397,10 +407,10 @@ export class CameraRig {
     c.up.copy(this.cur.up).normalize();
     c.lookAt(this.cur.target);
     // telephoto (overlap view and its transitions): clip everything closer than the back of the cue ball
-    let near = BASE_NEAR, far = BASE_FAR;
+    let near = nearOverhead(c.position, this.cur.target), far = BASE_FAR;
     if (fov < 20) {
       const dist = Math.hypot(c.position.x - this.focus.x, c.position.y - BALL_R, c.position.z - this.focus.z);
-      near = Math.max(BASE_NEAR, dist - BALL_R - 0.012);
+      near = Math.max(near, dist - BALL_R - 0.012);
       far = Math.max(BASE_FAR, dist + 8);
     }
     if (c.fov !== fov || c.near !== near || c.far !== far) { c.fov = fov; c.near = near; c.far = far; c.updateProjectionMatrix(); }
@@ -529,6 +539,8 @@ export class CameraRig {
       this.cur.up.copy(this.camera.up);
       this.cur.fov = BASE_FOV;
       this.cur.shift = 0;
+      const near = nearOverhead(this.camera.position, this.cur.target);
+      if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
       this._shift(0);
       this.camera.userData.focus = this.cur.pos.distanceTo(this.cur.target);
       return;
