@@ -96,6 +96,7 @@ hi = join(objs, name + '_hi'); meta_hi = export(hi, 'hi')
 json.dump(dict(hi=meta_hi, lo=meta_lo, size=SIZE), open(os.path.join(out, name + '.json'), 'w'))
 say('triangles hi', meta_hi['indices'] // 3, 'lo', meta_lo['indices'] // 3)
 halos = json.loads(scene['halos']); json.dump(halos, open(os.path.join(out, 'halos.json'), 'w'))
+if 'room' in scene: open(os.path.join(out, 'scene.json'), 'w').write(scene['room'])
 if opt.get('--geometry-only'): raise SystemExit(0)
 
 img = bpy.data.images.new('bake_' + name, SIZE, SIZE, alpha=True, float_buffer=True)

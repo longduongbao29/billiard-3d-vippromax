@@ -30,8 +30,9 @@ for (const name of NAMES) {
 }
 fs.writeFileSync(path.join(out, 'room.bin'), Buffer.concat(chunks));
 for (const f of ['env.bin', 'refl.bin']) fs.copyFileSync(path.join(work, f), path.join(out, f));
+const own = path.join(work, 'scene.json'), extra = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own)) : {};   // box and gloss of the floor's reflection
 const halos = JSON.parse(fs.readFileSync(path.join(work, 'halos.json')));
-fs.writeFileSync(path.join(out, 'room.json'), JSON.stringify({ version: 1, bin: 'room.bin', env: { file: 'env.bin', width: 1024, height: 512 }, floor: { atlas: 'floor', reflection: 'refl.bin', width: 256, height: 128 }, atlases, meshes, halos }));
+fs.writeFileSync(path.join(out, 'room.json'), JSON.stringify({ version: 1, bin: 'room.bin', env: { file: 'env.bin', width: 1024, height: 512 }, floor: { atlas: 'floor', reflection: 'refl.bin', width: 256, height: 128, ...extra }, atlases, meshes, halos }));
 let total = 0;
 for (const f of fs.readdirSync(out)) { const s = fs.statSync(path.join(out, f)).size; total += s; console.log((s / 1e6).toFixed(2).padStart(7), 'MB', f); }
 console.log('total', (total / 1e6).toFixed(1), 'MB; triangles', tris);
