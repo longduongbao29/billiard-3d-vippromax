@@ -1420,7 +1420,9 @@ function drawPowerCue() {
   };
   img.src = scene.renderCuePreview(cueId, 1840, 72);
 }
-drawPowerCue();
+// Opening the loudspeaker can take half a second. It is done behind the start cover, while the pictures of the room are read:
+// whoever went straight to the table used to get that stop in the middle of the first stroke.
+scene.compiled.then(drawPowerCue).then(() => setTimeout(() => audio.warm(), 0));
 const looks = {
   tables: TABLE_STYLES, balls: BALL_SETS,
   current: { table: TABLE_STYLES[0].id, balls: BALL_SETS[0].id },
@@ -1585,19 +1587,20 @@ async function bringClub() {
   club?.dispose();
   club = next;
 }
-const clubReady = bringClub().catch((e) => console.warn('room', e));
+const clubReady = bringClub().catch((e) => { console.warn('room', e); scene.plainRoom(); });
 // its pictures are not kept in memory, so they are read anew when the system has taken the GPU away for a while
 canvas.addEventListener('webglcontextrestored', () => { booting = true; bringClub().catch((e) => console.warn('room', e)).finally(() => { booting = false; }); });
 
 // the start cover goes when the first pages can be shown whole; what comes later is prepared while the menu stands still
 const roomOrLate = Promise.race([clubReady, new Promise((r) => setTimeout(r, 6000))]);
-Promise.all([readFirst((k) => window.bootStep?.(k * 0.7)), roomOrLate]).then(() => {
+Promise.all([readFirst((k) => window.bootStep?.(k * 0.7)), roomOrLate, scene.compiled]).then(() => {
   booting = false;
+  scene.plainRoom();                               // does nothing when the club is in
   try { scene.warmUp(); scene.render(); } catch (e) { console.warn('warm-up', e); }
   window.bootStep?.(1);
   window.bootDone?.();
   updates.start();
   const idle = () => menu.covers() || (menu.isOpen() && !document.hidden);
-  readLater([() => audio.warm()], idle).then(() => emotes.prepare(idle)).catch((e) => console.warn('memes', e));
+  readLater([], idle).then(() => emotes.prepare(idle)).catch((e) => console.warn('memes', e));
 });
 if (window.Capacitor?.isNativePlatform?.()) import('./mobile.js').then((m) => m.initMobile(game)).catch((e) => console.error('mobile init failed', e));

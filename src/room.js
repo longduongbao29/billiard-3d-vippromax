@@ -67,6 +67,30 @@ function polish(material, reflection) {
   material.customProgramCacheKey = () => 'room-floor';
 }
 
+// What stands behind the player need not be drawn: the furniture is cut into the cells of a grid, each with its own share of
+// the triangles and its own bounds. They share the vertices, so this costs only a new order of the indices.
+const CELL = { x: 3.4, z: 2.8 };
+function cells(geometry) {
+  const p = geometry.attributes.position.array, index = geometry.index.array, by = new Map();
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+    const key = Math.floor((p[a] + p[b] + p[c]) / 3 / CELL.x) * 100 + Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / CELL.z);
+    let cell = by.get(key);
+    if (!cell) by.set(key, cell = []);
+    cell.push(index[i], index[i + 1], index[i + 2]);
+  }
+  return [...by.values()].map((list) => {
+    const g = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3();
+    g.setAttribute('position', geometry.attributes.position);
+    g.setAttribute('uv', geometry.attributes.uv);
+    g.setIndex(new THREE.BufferAttribute(new index.constructor(list), 1));
+    for (const i of list) box.expandByPoint(v.fromArray(p, i * 3));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return g;
+  });
+}
+
 async function loadTexture(url, weak, anisotropy) {
   const blob = await request(url, 'blob');
   const opts = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
@@ -135,11 +159,14 @@ export async function loadRoom({ base = './assets/room/', compact = false, weak 
       g.computeBoundingSphere();
       const material = new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });
       if (m.atlas === info.floor.atlas) polish(material, reflection);
-      const mesh = new THREE.Mesh(g, material);
-      mesh.name = 'room-' + m.atlas;
-      mesh.matrixAutoUpdate = false;
-      group.add(mesh);
-      made.push(g, material);
+      made.push(material);
+      for (const part of count > 30000 ? cells(g) : [g]) {
+        const mesh = new THREE.Mesh(part, material);
+        mesh.name = 'room-' + m.atlas;
+        mesh.matrixAutoUpdate = false;
+        group.add(mesh);
+        made.push(part);
+      }
     }
     need(group.children.length, `no ${lod} meshes`);
     group.matrixAutoUpdate = false;
@@ -164,7 +191,7 @@ export async function loadRoom({ base = './assets/room/', compact = false, weak 
  * uploaded again from here, so a lost WebGL context needs a new loadRoom().
  */
 export async function uploadRoom(renderer, { group }) {
-  for (const { material: { map } } of group.children) {
+  for (const map of new Set(group.children.map((m) => m.material.map))) {
     renderer.initTexture(map);
     map.image.close();
     await new Promise((r) => setTimeout(r, 20));

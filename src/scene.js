@@ -101,32 +101,44 @@ function badgeCanvas(id, set) {
 
 // An equirect texture squeezes anything drawn flat on it. Each texel is projected back onto the tangent disc instead, so the
 // badge stays a true circle with an undistorted number. centre longitude u (0..1) on the equator.
+// Where each texel looks is the same for every ball and both badges (u * W is whole), so it is worked out once per size:
+// that was most of the start-up time of a PC.
+let stampMap = null;
+function stampLookup(W, H, S, angle) {
+  const key = `${W}|${H}|${S}|${angle}`;
+  if (stampMap?.key === key) return stampMap;
+  const hw = Math.ceil((angle * 1.25 / (2 * Math.PI)) * W), hh = Math.ceil((angle * 1.08 / Math.PI) * H), y0 = (H >> 1) - hh;
+  const px = angle / (S / 2);   // radians per source pixel
+  const at = new Int32Array(hw * 2 * hh * 2 * 4);   // 2x2 samples: the source is larger than the destination. -1 = beside it
+  let n = 0;
+  for (let j = 0; j < hh * 2; j++) {
+    const lat = Math.PI / 2 - ((y0 + j + 0.5) / H) * Math.PI, y = Math.sin(lat), cl = Math.cos(lat);
+    for (let i = 0; i < hw * 2; i++) {
+      const lon = ((i + 0.5 - hw) / W) * 2 * Math.PI, x = cl * Math.sin(lon), z = cl * Math.cos(lon);
+      const a = Math.acos(Math.min(1, z)), k = a > 1e-6 ? a / Math.sin(a) : 1;
+      for (let q = 0; q < 4; q++) {
+        const sx = Math.floor(S / 2 + (x * k) / px + (q < 2 ? -0.6 : 0.6)), sy = Math.floor(S / 2 - (y * k) / px + (q & 1 ? 0.6 : -0.6));
+        at[n++] = sx < 0 || sy < 0 || sx >= S || sy >= S ? -1 : (sy * S + sx) * 4;
+      }
+    }
+  }
+  return (stampMap = { key, hw, hh, y0, at });
+}
 function stampDisc(g, W, H, u, angle, src) {
   const S = src.width, sd = src.getContext('2d').getImageData(0, 0, S, S).data;
-  const hw = Math.ceil((angle * 1.25 / (2 * Math.PI)) * W), hh = Math.ceil((angle * 1.08 / Math.PI) * H);
-  const x0 = Math.round(u * W) - hw, y0 = (H >> 1) - hh;
+  const { hw, hh, y0, at } = stampLookup(W, H, S, angle), x0 = Math.round(u * W) - hw;
   const img = g.getImageData(x0, y0, hw * 2, hh * 2), d = img.data;
-  const px = angle / (S / 2);   // radians per source pixel
-  for (let j = 0; j < hh * 2; j++) {
-    const lat = Math.PI / 2 - ((y0 + j + 0.5) / H) * Math.PI;
-    for (let i = 0; i < hw * 2; i++) {
-      const lon = ((x0 + i + 0.5) / W - u) * 2 * Math.PI;
-      const x = Math.cos(lat) * Math.sin(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.cos(lon);
-      const a = Math.acos(Math.min(1, z)), k = a > 1e-6 ? a / Math.sin(a) : 1;
-      // 2x2 samples: the source is larger than the destination
-      let r = 0, gg = 0, b = 0, al = 0;
-      for (const ox of [-0.6, 0.6]) {
-        for (const oy of [-0.6, 0.6]) {
-          const sx = Math.floor(S / 2 + (x * k) / px + ox), sy = Math.floor(S / 2 - (y * k) / px + oy);
-          if (sx < 0 || sy < 0 || sx >= S || sy >= S) continue;
-          const s = (sy * S + sx) * 4, w = sd[s + 3] / 255;
-          r += sd[s] * w; gg += sd[s + 1] * w; b += sd[s + 2] * w; al += w;
-        }
-      }
-      if (!al) continue;
-      const t = al / 4, o = (j * hw * 2 + i) * 4;
-      d[o] = d[o] * (1 - t) + (r / al) * t; d[o + 1] = d[o + 1] * (1 - t) + (gg / al) * t; d[o + 2] = d[o + 2] * (1 - t) + (b / al) * t;
+  for (let o = 0; o < at.length; o += 4) {
+    let r = 0, gg = 0, b = 0, al = 0;
+    for (let q = o; q < o + 4; q++) {
+      const s = at[q];
+      if (s < 0) continue;
+      const w = sd[s + 3] / 255;
+      r += sd[s] * w; gg += sd[s + 1] * w; b += sd[s + 2] * w; al += w;
     }
+    if (!al) continue;
+    const t = al / 4;
+    d[o] = d[o] * (1 - t) + (r / al) * t; d[o + 1] = d[o + 1] * (1 - t) + (gg / al) * t; d[o + 2] = d[o + 2] * (1 - t) + (b / al) * t;
   }
   g.putImageData(img, x0, y0);
   return [x0, y0, hw * 2, hh * 2];
@@ -1369,8 +1381,8 @@ export function createScene(container, opts = {}) {
   scene.add(spot, spot.target);
 
   const still = (g) => { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; }); };   // it never moves: its matrices are made once
-  let room = buildRoom(scene, opts, maxAniso);
-  still(room);
+  let room = new THREE.Group();      // empty until setRoom() or, when there is nothing to put in, plainRoom()
+  scene.add(room);
   const air = buildAtmosphere(scene, opts);
   if (!opts.compact) {   // a low, cool edge light from behind separates the dark table from the dark room
     const rim = new THREE.DirectionalLight(0x8496b4, 0.22);
@@ -2696,9 +2708,25 @@ export function createScene(container, opts = {}) {
     shadowDirty();
   }
 
+  /** The room built by this file, for when the baked one cannot be read or takes too long. It costs a quarter of a second to make. */
+  function plainRoom() {
+    if (room.children.length) return;
+    scene.remove(room);
+    room = buildRoom(scene, opts, maxAniso);
+    still(room);
+    fresh = 3;
+  }
+
+  // Shaders compile beside the page if nobody asks for them too early: the first picture waits until they are there, behind the
+  // start cover. Drawing at once used to hold up everything for half a second.
+  let ready = false;
+  const compiled = Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 4000))])
+    .catch((e) => console.warn('shaders', e)).then(() => { ready = true; fresh = 3; });
+
   /** Shaders and textures of everything that can appear at the table: made now, not when it first shows up in the middle of a stroke. */
   function warmUp() {
     renderer.compile(scene, camera);
+    for (const p of renderer.info.programs) p.getUniforms();   // what three does when one is first drawn with, a tenth of a second for all
     scene.traverse((o) => { for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap']) if (m?.[k]?.image) renderer.initTexture(m[k]); });
   }
 
@@ -2713,7 +2741,7 @@ export function createScene(container, opts = {}) {
   return {
     renderer, scene, camera, ballMeshes,
     setLampVisible(v) { lamp.visible = v; },
-    warmUp, setRoom, setMood, setEffects, setEconomy, setFade, playRackIn, stopRackIn, pulsePocket, showHand, showGuard, gust, shock,
+    warmUp, compiled, setRoom, plainRoom, setMood, setEffects, setEconomy, setFade, playRackIn, stopRackIn, pulsePocket, showHand, showGuard, gust, shock,
     get rackInActive() { return !!rack; },
     /** Something drawn here is still running, although neither the balls nor the camera move. */
     get busy() { return fresh > 0 || !!rack || effectsOn.length > 0 || pulses.some((q) => q.m.visible) || (cover.visible && coverK < 1) || fadeK > 0.002; },
@@ -2721,6 +2749,7 @@ export function createScene(container, opts = {}) {
     setTableKind, setTableStyle, setBallSet, swapCueBall, renderLookPreview,
     guides, showMarkers, slideMarkers, highlightPocket, pocketMouth: (i) => ({ x: POCKETS[i].x, z: POCKETS[i].z }), setBallHighlight, setPlaceRing, update,
     render() {
+      if (!ready) return;
       applyRackOffsets();
       if (shadowCastersMoved()) renderer.shadowMap.needsUpdate = true;
       if (renderer.shadowMap.needsUpdate && !economy) placeCasters();
