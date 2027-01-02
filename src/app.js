@@ -1578,7 +1578,8 @@ openMenu();
 let club = null, clubRun = 0, booting = true;
 async function bringClub() {
   const run = ++clubRun;
-  const small = compactGfx || quality === 'lite' || scene.renderer.capabilities.maxTextureSize < 4096;
+  // the 4096 pictures take 430 MB of a graphics card: too much for a tablet
+  const small = compactGfx || isTouchDevice || quality === 'lite' || scene.renderer.capabilities.maxTextureSize < 4096;
   const next = await loadRoom({ compact: small, weak: weakDevice, maxAnisotropy: scene.renderer.capabilities.getMaxAnisotropy() });
   await uploadRoom(scene.renderer, next);
   // a slow phone gets it after the start cover has gone: then not in the middle of a game
