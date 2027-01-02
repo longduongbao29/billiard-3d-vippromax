@@ -590,6 +590,31 @@ export function createMenu(host, api) {
     return box;
   }
 
+  // ---------------------------------------------------------------- donation: the maker's own bank code (assets/donate-qr.png).
+  // It stays: the game is free, and this is the maker's wish.
+  const ACCOUNT = '1907 3408 2150 11';
+  function donate() {
+    const copy = h('button', { type: 'button', class: 'st-copy', onclick: async () => {
+      let ok = true;
+      try { await navigator.clipboard.writeText(ACCOUNT.replace(/ /g, '')); } catch {                                           // an older WebView, or a window without the focus
+        const t = h('textarea', { readonly: '' });
+        t.value = ACCOUNT.replace(/ /g, '');
+        copy.after(t); t.select();
+        ok = document.execCommand('copy');
+        t.remove();
+      }
+      copy.textContent = ok ? 'Đã sao chép' : 'Chưa sao chép được, hãy nhập tay';
+      setTimeout(() => { copy.textContent = 'Sao chép số tài khoản'; }, 2200);
+    } }, 'Sao chép số tài khoản');
+    return [h('div', { class: 'st-donate' },
+      h('img', { src: './assets/donate-qr.png', alt: 'Mã VietQR chuyển khoản tới DUONG BAO LONG, Techcombank', width: '582', height: '582', draggable: 'false' }),
+      h('div', { class: 'st-give' },
+        h('b', null, 'Ủng hộ người làm game'),
+        h('p', null, 'Nếu bạn thích game, có thể quét mã bằng app ngân hàng để ủng hộ. Bao nhiêu cũng quý, không ủng hộ vẫn chơi đủ mọi thứ.'),
+        h('dl', null, h('dt', null, 'Ngân hàng'), h('dd', null, 'Techcombank'), h('dt', null, 'Chủ tài khoản'), h('dd', null, 'DUONG BAO LONG'), h('dt', null, 'Số tài khoản'), h('dd', { class: 'num' }, ACCOUNT)),
+        copy, isTouch() && h('small', null, 'Trên cùng điện thoại này: chụp màn hình rồi chọn ảnh trong app ngân hàng.')))];
+  }
+
   // ---------------------------------------------------------------- free and open source
   const REPO = 'https://github.com/longduongbao29/billiard-3d-vippromax';
   function about() {
@@ -675,7 +700,8 @@ export function createMenu(host, api) {
         !isTouch() && api.keys && shortcuts(api.keys),
       ]],
       api.updates && ['update', 'download', 'Cập nhật', updates],
-      ['about', 'heart', 'Mã nguồn mở', about],
+      ['donate', 'heart', 'Ủng hộ', donate],
+      ['about', 'star', 'Mã nguồn mở', about],
     ].filter(Boolean);
     const pane = h('div', { class: 'st-pane', role: 'tabpanel' });
     const tabs = TOPICS.map(([id, ic, name]) => h('button', { type: 'button', role: 'tab', class: 'st-tab', 'data-id': id, onclick: () => open(id) }, icon(ic, 20), h('span', null, name)));
