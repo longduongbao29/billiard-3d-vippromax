@@ -478,8 +478,9 @@ export function createMenu(host, api) {
     cue: { tab: 'Gậy', items: () => api.cues, get: () => api.getCue(), set: (id) => api.setCue(id), big: [1800, 320], small: [600, 108], note: 'Gậy chỉ đổi hình dáng, không đổi cách bi chạy.' },
     balls: { tab: 'Bi', items: () => api.looks.balls, big: [1800, 450], small: [720, 144], note: 'Màu theo số giữ nguyên họ màu. Bàn 3 băng lấy màu trắng, vàng, đỏ của bộ này.' },
     table: { tab: 'Bàn', items: () => api.looks.tables, big: [1600, 900], small: [720, 300], note: 'Dùng cho cả bàn lỗ lẫn bàn 3 băng, không đổi cách bi chạy.' },
+    scene: { tab: 'Cảnh', items: () => api.looks.scenes, big: [1600, 900], small: [720, 300], note: 'Cảnh đổi ngay phía sau trang này, lần đầu có thể mất vài giây.' },
   };
-  for (const k of ['balls', 'table']) Object.assign(SHELVES[k], { get: () => api.looks.get(k), set: (id) => api.looks.set(k, id) });
+  for (const k of ['balls', 'table', 'scene']) Object.assign(SHELVES[k], { get: () => api.looks.get(k), set: (id) => api.looks.set(k, id) });
   let shelf = 'cue';
   function picture(kind, id, [w]) {
     return `./assets/looks/${kind}-${id}-${w}.webp`;   // made by scripts/make-previews.cjs: drawing them here stopped a phone for seconds

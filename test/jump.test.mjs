@@ -7,6 +7,7 @@ import { POSITIONS, POSITION_SOLUTIONS, evalPositionShot } from '../src/coach.js
 import { readShot } from '../src/match.js';
 import { CUES } from '../src/cues.js';
 import { BALL_SETS, TABLE_STYLES } from '../src/looks.js';
+import { SCENES } from '../src/scenes.js';
 
 const ball = (id, x, z = 0) => ({ id, pos: { x, z }, vel: { x: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, pocketed: false });
 function roll(balls, shot) {
@@ -54,7 +55,7 @@ test('jump over the network: kept, checked, and not needed from an older version
   assert.deepEqual(readShot({ ...s, jump: 0.55 }), { ...s, jump: 0.55 }); assert.deepEqual(readShot(s), s);
   for (const jump of [2, -1, 'x', null, NaN]) assert.equal(readShot({ ...s, jump }), null);
 });
-test('every cue, ball set and table has its pictures', () => {
-  const want = [['cue', CUES, [1800, 600]], ['balls', BALL_SETS, [1800, 720]], ['table', TABLE_STYLES, [1600, 720]]].flatMap(([k, l, w]) => l.flatMap((x) => w.map((n) => `${k}-${x.id}-${n}.webp`)));
+test('every cue, ball set, table and scene has its pictures', () => {
+  const want = [['cue', CUES, [1800, 600]], ['balls', BALL_SETS, [1800, 720]], ['table', TABLE_STYLES, [1600, 720]], ['scene', SCENES, [1600, 720]]].flatMap(([k, l, w]) => l.flatMap((x) => w.map((n) => `${k}-${x.id}-${n}.webp`)));
   assert.deepEqual(readdirSync(new URL('../assets/looks', import.meta.url)).sort(), want.sort());
 });

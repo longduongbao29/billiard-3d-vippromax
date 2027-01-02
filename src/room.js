@@ -1,5 +1,5 @@
-// The path-traced club: textured geometry with its light already in the pictures. Made by tools/room (see its README),
-// read from assets/room. Nothing here is lit or tone mapped at run time.
+// The path-traced scenes (scenes.js): textured geometry with its light already in the pictures. Made by tools/room (see its README),
+// read from assets/room*. Nothing here is lit or tone mapped at run time.
 //
 // room.json counts: position and uv -> vertices, index -> indices. uv is top-row-first (textures keep flipY = false),
 // so no decoder option is needed to turn the pictures over, which older WebViews do not all honour.
@@ -39,7 +39,7 @@ const FLOOR_GLSL = `
   if (vRoomPos.y < -0.795) {
     vec3 V = normalize(vRoomPos - cameraPosition);
     vec3 R = vec3(V.x, max(-V.y, 0.02), V.z);
-    vec3 far = (mix(vec3(-6.6, -0.8, -5.4), vec3(6.6, 2.6, 5.4), step(0.0, R)) - vRoomPos) / R;
+    vec3 far = (mix(uFloorBox[0], uFloorBox[1], step(0.0, R)) - vRoomPos) / R;
     vec3 d = normalize(vRoomPos + R * max(min(min(far.x, far.y), far.z), 0.0) - vec3(0.0, 0.06, 0.0));
     vec2 ruv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
     // the table stands in the way of some of those rays
@@ -48,20 +48,25 @@ const FLOOR_GLSL = `
     float seen = (min(min(hi.x, hi.y), hi.z) > max(max(lo.x, lo.y), max(lo.z, 0.0))) ? 0.12 : 1.0;
     float fresnel = 0.045 + 0.955 * pow(1.0 - clamp(R.y / length(R), 0.0, 1.0), 5.0);
     float board = clamp(0.62 + 14.0 * dot(diffuseColor.rgb, vec3(0.333)), 0.65, 1.25);   // darker boards shine a little less
-    vec3 c = diffuseColor.rgb + texture2D(uFloorRefl, ruv).rgb * (fresnel * board * seen * FLOOR_GLOSS);
+    vec3 c = diffuseColor.rgb + texture2D(uFloorRefl, ruv).rgb * (fresnel * board * seen * uFloorGloss);
     vec3 over = max(c - 0.55, 0.0);                       // the same shoulder as the bake's tone curve
     diffuseColor.rgb = min(c, vec3(0.55)) + 0.45 * (1.0 - exp(-over / 0.45));
   }
 `;
 
-function polish(material, reflection) {
+// box: two corners of the space that is mirrored; gloss: 1 = the club's polished boards
+const CLUB_BOX = [[-6.6, -0.8, -5.4], [6.6, 2.6, 5.4]];
+function polish(material, reflection, { box = CLUB_BOX, gloss = 1 }) {
+  const corners = box.map((p) => new THREE.Vector3(...p));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFloorRefl = { value: reflection };
+    shader.uniforms.uFloorBox = { value: corners };
+    shader.uniforms.uFloorGloss = { value: gloss };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRoomPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define FLOOR_GLOSS 1.0\nuniform sampler2D uFloorRefl;\nvarying vec3 vRoomPos;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uFloorRefl;\nuniform vec3 uFloorBox[2];\nuniform float uFloorGloss;\nvarying vec3 vRoomPos;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + FLOOR_GLSL);
   };
   material.customProgramCacheKey = () => 'room-floor';
@@ -158,7 +163,7 @@ export async function loadRoom({ base = './assets/room/', compact = false, weak 
       g.setIndex(new THREE.BufferAttribute(new (bits === 16 ? Uint16Array : Uint32Array)(bin, io, count), 1));
       g.computeBoundingSphere();
       const material = new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });
-      if (m.atlas === info.floor.atlas) polish(material, reflection);
+      if (m.atlas === info.floor.atlas && info.floor.gloss !== 0) polish(material, reflection, info.floor);
       made.push(material);
       for (const part of count > 30000 ? cells(g) : [g]) {
         const mesh = new THREE.Mesh(part, material);

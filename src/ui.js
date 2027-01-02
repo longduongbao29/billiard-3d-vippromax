@@ -206,7 +206,7 @@ export function createUI(stage, hd) {
   const helpBtn = keep(buttons.help, act('Hướng dẫn', 'circle-help', '', () => hd.help()));
   const pmLeft = h('nav', { class: 'pm-actions', 'aria-label': 'Tạm dừng' },
     h('h2', { class: 'pm-title', text: 'Tạm dừng' }), resumeBtn,
-    mkReset({ cls: 'pm-act' }), mkReplay({ cls: 'pm-act' }), ...(hd.looks ? [act('Đổi gậy, bi, bàn', 'cue', '', () => hd.looks())] : []), helpBtn, act('Về menu chính', 'home', 'pm-home', goHome));
+    mkReset({ cls: 'pm-act' }), mkReplay({ cls: 'pm-act' }), ...(hd.looks ? [act('Đổi gậy, bi, bàn, cảnh', 'cue', '', () => hd.looks())] : []), helpBtn, act('Về menu chính', 'home', 'pm-home', goHome));
   const group = (cls, title, ...kids) => h('section', { class: 'pm-group ' + cls }, ...(title ? [h('h3', { text: title })] : []), ...kids);
   const pmTable = group('pm-table', 'Xếp bi', h('div', { class: 'pm-racks' }, ...RACKS.map((r) => mkRack(r, true)), mkPlace(true)));
   const pmNote = h('p', { class: 'pm-note', text: 'Đang thi đấu: gợi ý ngắm, đặt lại và xếp bi được tắt.' });

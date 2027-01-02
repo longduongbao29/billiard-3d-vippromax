@@ -465,3 +465,9 @@ The helper copies the new files to `.update/put` first and then only renames, wi
 **Android** - Capacitor plugin `AppUpdate`: `download({url, size, sha256, version})`, `install()`, event `progress {share}`. The system asks the player before installing.
 
 **iPhone** - only tells that a version exists and opens the releases page: an unsigned .ipa cannot be installed by an app.
+
+## Round 11 - scenes
+
+- `scenes.js` (pure): `SCENES` `{ id, dir, name, desc }` (first = default, the club), `sceneOf(id)`. Files in `assets/<dir>`, made by tools/room.
+- `menu` api: `looks.scenes`, `looks.get('scene')`, `looks.set('scene', id)`. Loading takes a moment: the old scene stays until the new one is on the GPU and no ball rolls. `bt.scene` is stored only once it is shown; one that cannot be read leaves the old one and says so.
+- `game.aimAfresh(ids?, keep?)`: see `fresh-aim.js`. match.js calls it at the start of a turn of this device (not for the opening stroke), app.js after a stroke on the free table.

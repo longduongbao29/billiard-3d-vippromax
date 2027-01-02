@@ -162,14 +162,14 @@
 
 /* collection: a large picture, and cards that keep each name with its picture */
 .mn-p-cues .mn-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-.mn-p-cues .mn-split.mn-of-table { grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); }
+.mn-p-cues .mn-split:is(.mn-of-table, .mn-of-scene) { grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); }
 .mn-preview { display: flex; flex-direction: column; justify-content: safe center; gap: 8px; min-width: 0; min-height: 0; overflow: hidden auto; }
 .mn-preview h2 { font-size: 30px; font-weight: 300; margin: 0; }
 /* no padding: with an aspect ratio it would shrink the picture inside, not add room around it */
 .mn-cue-img { width: 100%; aspect-ratio: 900 / 200; object-fit: contain; flex: none; background: radial-gradient(50% 50% at center, rgba(255, 255, 255, .13), transparent 100%); }
 .mn-cue-img:not([src]) { visibility: hidden; }
 .mn-cue-img.mn-of-balls { aspect-ratio: 4 / 1; }
-.mn-cue-img.mn-of-table { aspect-ratio: 16 / 9; background: none; border-radius: 6px; max-height: 66%; object-fit: cover; }
+.mn-cue-img:is(.mn-of-table, .mn-of-scene) { aspect-ratio: 16 / 9; background: none; border-radius: 6px; max-height: 66%; object-fit: cover; }
 .mn-shelf { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; }
 .mn-note { font-size: 12.5px; }
 .mn-cuelist { min-height: 0; overflow: hidden auto; padding: 4px; }
@@ -182,16 +182,16 @@
 .mn-cues .mn-choice[aria-checked="true"]::after { transform: none; }
 .mn-cues img { grid-column: 1 / -1; width: 100%; aspect-ratio: 300 / 54; object-fit: contain; }
 .mn-cues.mn-of-balls img { aspect-ratio: 5 / 1; }
-.mn-cues.mn-of-table img { aspect-ratio: 12 / 5; object-fit: cover; border-radius: 4px; }
+.mn-cues:is(.mn-of-table, .mn-of-scene) img { aspect-ratio: 12 / 5; object-fit: cover; border-radius: 4px; }
 .mn-cues img:not([src]) { visibility: hidden; }
 .mn-mark { font-size: 12px; color: var(--accent); visibility: hidden; }
 .mn-choice[aria-checked="true"] .mn-mark { visibility: visible; }
 /* room to spare: cues and balls are wide and flat, so the chosen one takes the whole width and the cards go under it */
 @media (min-width: 900px) and (min-height: 641px) {
-  html:not(.compact) .mn-p-cues .mn-split:not(.mn-of-table) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
-  html:not(.compact) .mn-split:not(.mn-of-table) .mn-preview { gap: 2px; overflow: hidden; }
-  html:not(.compact) .mn-split:not(.mn-of-table) .mn-cue-img { max-height: 24vh; margin-bottom: 4px; }
-  html:not(.compact) .mn-split:not(.mn-of-table) .mn-cues { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  html:not(.compact) .mn-p-cues .mn-split:not(.mn-of-table, .mn-of-scene) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+  html:not(.compact) .mn-split:not(.mn-of-table, .mn-of-scene) .mn-preview { gap: 2px; overflow: hidden; }
+  html:not(.compact) .mn-split:not(.mn-of-table, .mn-of-scene) .mn-cue-img { max-height: 24vh; margin-bottom: 4px; }
+  html:not(.compact) .mn-split:not(.mn-of-table, .mn-of-scene) .mn-cues { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 }
 
 /* tips */

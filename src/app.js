@@ -24,6 +24,7 @@ import { createEmotes } from './emotes.js';
 import { readFirst, readLater } from './preload.js';
 import { loadRoom, uploadRoom } from './room.js';
 import { CUES } from './cues.js';
+import { SCENES, sceneOf } from './scenes.js';
 import { freshAim, firstOnLine } from './fresh-aim.js';
 
 // ------------------------------------------------------------------ constants & helpers
@@ -1486,10 +1487,11 @@ function drawPowerCue() {
 // whoever went straight to the table used to get that stop in the middle of the first stroke.
 scene.compiled.then(drawPowerCue).then(() => setTimeout(() => audio.warm(), 0));
 const looks = {
-  tables: TABLE_STYLES, balls: BALL_SETS,
-  current: { table: TABLE_STYLES[0].id, balls: BALL_SETS[0].id },
+  tables: TABLE_STYLES, balls: BALL_SETS, scenes: SCENES,
+  current: { table: TABLE_STYLES[0].id, balls: BALL_SETS[0].id, scene: sceneOf(stored('bt.scene')).id },
   get: (kind) => looks.current[kind],
   set(kind, id, gently = true) {
+    if (kind === 'scene') { pickScene(sceneOf(id).id); return; }
     const it = kind === 'table' ? tableStyle(id) : ballSet(id);
     looks.current[kind] = it.id;
     if (kind === 'table') scene.setTableStyle(it.id); else scene.setBallSet(it.id, gently);
@@ -1636,24 +1638,46 @@ const menu = createMenu(appEl, {
 });
 openMenu();
 
-// ---- the path-traced club (assets/room) takes the place of the built one, which stays if it cannot be read
+// ---- the path-traced scene (scenes.js) takes the place of the built room, which stays if it cannot be read
 let club = null, clubRun = 0, booting = true;
-async function bringClub() {
+/** chosen: the player asked for it just now, so it need not wait for the menu, only for the balls. */
+async function bringScene(chosen = false) {
   const run = ++clubRun;
   // the 4096 pictures take 430 MB of a graphics card: too much for a tablet
   const small = compactGfx || isTouchDevice || quality === 'lite' || scene.renderer.capabilities.maxTextureSize < 4096;
-  const next = await loadRoom({ compact: small, weak: weakDevice, maxAnisotropy: scene.renderer.capabilities.getMaxAnisotropy() });
+  const next = await loadRoom({ base: `./assets/${sceneOf(looks.current.scene).dir}/`, compact: small, weak: weakDevice, maxAnisotropy: scene.renderer.capabilities.getMaxAnisotropy() });
+  if (run !== clubRun) { next.dispose(); return; }
   await uploadRoom(scene.renderer, next);
   // a slow phone gets it after the start cover has gone: then not in the middle of a game
-  while (!booting && !menu.isOpen() && run === clubRun) await new Promise((r) => setTimeout(r, 500));
+  while (!booting && !menu.isOpen() && (!chosen || state === 'rolling' || state === 'replay') && run === clubRun) await new Promise((r) => setTimeout(r, 500));
   if (run !== clubRun) { next.dispose(); return; }
   scene.setRoom(next);
   club?.dispose();
   club = next;
 }
-const clubReady = bringClub().catch((e) => { console.warn('room', e); scene.plainRoom(); });
+let sceneTimer = 0, shownScene = looks.current.scene;
+/** The list can be walked through with the arrow keys: what is passed over is not loaded. */
+function pickScene(id) {
+  if (id === looks.current.scene) return;
+  looks.current.scene = id;
+  clearTimeout(sceneTimer); clubRun++;              // one still on its way is no longer wanted
+  sceneTimer = setTimeout(() => {
+    if (id === shownScene) { store('bt.scene', id); return; }
+    bringScene(true).then(() => {
+      if (looks.current.scene !== id) return;
+      shownScene = id; store('bt.scene', id);
+    }).catch((e) => {
+      console.warn('room', e);
+      if (looks.current.scene !== id) return;
+      looks.current.scene = shownScene;
+      if (!club) scene.plainRoom();                 // picked before the first one was there
+      ui.toast('Không mở được cảnh này, giữ cảnh đang dùng', 2600);
+    });
+  }, 250);
+}
+const clubReady = bringScene().catch((e) => { console.warn('room', e); scene.plainRoom(); });
 // its pictures are not kept in memory, so they are read anew when the system has taken the GPU away for a while
-canvas.addEventListener('webglcontextrestored', () => { booting = true; bringClub().catch((e) => console.warn('room', e)).finally(() => { booting = false; }); });
+canvas.addEventListener('webglcontextrestored', () => { booting = true; bringScene().catch((e) => console.warn('room', e)).finally(() => { booting = false; }); });
 
 // the start cover goes when the first pages can be shown whole; what comes later is prepared while the menu stands still
 const roomOrLate = Promise.race([clubReady, new Promise((r) => setTimeout(r, 6000))]);

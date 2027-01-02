@@ -50,9 +50,9 @@ Các meme nổi tiếng trong `src/meme-catalog.js` không nằm trong mã ngu�
 
 "Pool And Billiards SFX Pack" của SURAJ KISPOTTA, papapleygames.itch.io/pool-and-billiards, CC0 1.0.
 
-## Phòng câu lạc bộ và mặt bàn (`assets/room`, `assets/table`)
+## Các cảnh và mặt bàn (`assets/room`, `assets/room-*`, `assets/table`)
 
-Đồ đạc và vật liệu quét từ đồ thật của [Poly Haven](https://polyhaven.com), CC0 1.0. Từng món và tác giả: `tools/room/CREDITS.md`, `tools/table/CREDITS.md`.
+Đồ đạc và vật liệu quét từ đồ thật của [Poly Haven](https://polyhaven.com), CC0 1.0. Từng món và tác giả: `tools/room/CREDITS.md`, `tools/room/scenes/*-credits.md`, `tools/table/CREDITS.md`.
 
 ## Thư viện
 
